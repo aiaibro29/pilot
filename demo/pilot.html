@@ -226,6 +226,14 @@
   .addrow { margin-top: 10px; }
   .cta:disabled { opacity: .45; }
   #amountNote { margin-top: 6px; }
+  .tbox { display: block; cursor: pointer; }
+  .tbox span { display: block; font-size: 11px; color: #8d8fb8; margin-bottom: 2px; }
+  .tbox input { background: transparent; border: 0; outline: none; color: #fff; font: inherit; font-size: 19px; font-weight: 700; width: 100%; padding: 0;
+    color-scheme: dark; -webkit-appearance: none; appearance: none; min-height: 26px; font-variant-numeric: tabular-nums; }
+  .tbox input::-webkit-date-and-time-value { text-align: left; }
+  .metric .big { font-size: 19px; font-weight: 700; display: block; min-height: 26px; line-height: 26px; color: #fff; white-space: nowrap; }
+  .metric .big.down { color: #ff8fa3; }
+  .tbox input::-webkit-calendar-picker-indicator { display: none; }
 </style>
 <script>if (window.self === window.top && matchMedia('(max-width: 700px)').matches) document.documentElement.classList.add('native');</script>
 </head>
@@ -437,7 +445,10 @@ const hhmm = ts => { const d = new Date(ts); return `${pad(d.getHours())}:${pad(
 const STORE = 'pilot-data-v1';
 let S = null;
 try { S = JSON.parse(localStorage.getItem(STORE)); } catch {}
-S = Object.assign({ tasks: {}, income: [], expenses: [], moods: {}, wake: {}, tired: {}, carried: {}, goal: 0, budget: 0, insights: null }, S || {});
+S = Object.assign({ tasks: {}, income: [], expenses: [], moods: {}, sleep: {}, tired: {}, carried: {}, goal: 0, budget: 0, insights: null }, S || {});
+const pad0 = n => String(n).padStart(2, '0');
+// перенос старых отметок «Я проснулся» в новый формат сна
+if (S.wake) { for (const [k, ts] of Object.entries(S.wake)) { const d = new Date(ts); (S.sleep[k] ||= { bed: '', wake: '' }).wake ||= `${pad0(d.getHours())}:${pad0(d.getMinutes())}`; } delete S.wake; }
 const save = () => { try { localStorage.setItem(STORE, JSON.stringify(S)); } catch {} };
 
 const dKey = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -478,19 +489,39 @@ function renderHeadline() {
   const tail = !p.length ? 'Расскажи пилоту, что у тебя сегодня.' : !left ? 'Всё сделано. Красава.' : S.tired[TODAY] ? 'Сегодня делаем день лёгким.' : `${left} ${left === 1 ? 'дело' : left < 5 ? 'дела' : 'дел'} на сегодня. Погнали.`;
   $('headline').textContent = `${greeting()}. ${tail}`;
 }
+// ====== СОН ======
+const toMin = t => t ? +t.slice(0, 2) * 60 + +t.slice(3, 5) : null;
+const fromMin = m => `${pad(Math.floor(m / 60) % 24)}:${pad(Math.round(m % 60))}`;
+const sleepMins = sl => { if (!sl?.bed || !sl?.wake) return null; let d = toMin(sl.wake) - toMin(sl.bed); if (d <= 0) d += 1440; return d; };
+const durTxt = m => `${Math.floor(m / 60)} ч${m % 60 ? ' ' + Math.round(m % 60) + ' мин' : ''}`;
+const sleepOf = k => (S.sleep[k] ||= { bed: '', wake: '' });
+// среднее время отбоя считаем «через полночь», чтобы 23:30 и 01:30 дали 00:30
+const avgClock = (mins, aroundMidnight) => { if (!mins.length) return null; const sh = mins.map(m => aroundMidnight && m < 720 ? m + 1440 : m); return fromMin(sh.reduce((a, b) => a + b) / sh.length); };
 function renderWake() {
-  const w = S.wake[TODAY];
-  const recent = Object.entries(S.wake).filter(([k]) => k < TODAY).sort().slice(-7).map(([, ts]) => { const d = new Date(ts); return d.getHours() * 60 + d.getMinutes(); });
-  const avg = recent.length ? Math.round(recent.reduce((a, b) => a + b) / recent.length) : null;
-  const avgTxt = avg != null ? `<span class="muted" style="font-size:13px">в среднем за неделю ${pad(Math.floor(avg / 60))}:${pad(avg % 60)}</span>` : '';
-  $('wakeCard').innerHTML = w
-    ? `<div class="row">${tile('sun')}<div style="flex:1"><div class="label" style="margin:0 0 2px">Подъём</div><b style="font-size:18px">${hhmm(w)}</b> ${avgTxt}</div><button class="tile" id="unwake" title="Отменить">${ic('refresh', 16, 'iw')}</button></div>
-       ${S.tired[TODAY] ? `<div class="energy">${tile('battery')}<div><b>Ты устал.</b> <span class="muted">Пилот не будет грузить: сначала лёгкое.</span></div></div>` : ''}`
-    : `<button class="row" id="wakeBtn" style="width:100%;text-align:left">${tile('sun')}<div style="flex:1"><b>Я проснулся</b><div class="muted" style="font-size:13px">Нажми, как встал — пилот запомнит время</div></div>${ic('plus', 18, 'iw', 2)}</button>`;
+  const sl = S.sleep[TODAY] || { bed: '', wake: '' }, dur = sleepMins(sl);
+  const week = lastDays(8).filter(k => k < TODAY).map(k => S.sleep[k]).filter(Boolean);
+  const durs = week.map(sleepMins).filter(x => x != null), wakes = week.filter(x => x.wake).map(x => toMin(x.wake)), beds = week.filter(x => x.bed).map(x => toMin(x.bed));
+  const avg = [durs.length ? `сон ${durTxt(Math.round(durs.reduce((a, b) => a + b) / durs.length))}` : '', beds.length ? `отбой ${avgClock(beds, true)}` : '', wakes.length ? `подъём ${avgClock(wakes)}` : ''].filter(Boolean).join(' · ');
+  const night = new Date(+today - 864e5).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' });
+  $('wakeCard').innerHTML = `<div class="label">${ic('moon', 14)} Сон · ночь с ${night}</div>
+    <div class="metrics">
+      <label class="metric tbox"><span>Лёг</span><input type="time" id="bedT" value="${sl.bed}"></label>
+      <label class="metric tbox"><span>Встал</span><input type="time" id="wakeT" value="${sl.wake}"></label>
+      <div class="metric"><span style="display:block;margin-bottom:2px">Спал</span><span class="big ${dur != null && dur < 360 ? 'down' : ''}">${dur != null ? `${Math.floor(dur / 60)}ч ${pad(dur % 60)}м` : '—'}</span></div>
+    </div>
+    ${!sl.wake ? `<button class="cta sm" id="wakeBtn" style="margin-top:10px">${ic('sun', 16, 'iw', 2)} Я проснулся — записать сейчас</button>` : ''}
+    ${sl.wake && !sl.bed ? '<div class="a">Укажи, во сколько лёг, — посчитаю, сколько ты спал.</div>' : ''}
+    ${avg ? `<div class="a">За неделю в среднем: ${avg}</div>` : ''}
+    ${S.tired[TODAY] ? `<div class="energy">${tile('battery')}<div><b>Ты устал.</b> <span class="muted">Пилот не будет грузить: сначала лёгкое.</span></div></div>` : ''}`;
+  $('wakeCard').querySelectorAll('#wakeBtn svg').forEach(x => x.setAttribute('stroke', '#07070f'));
 }
 $('wakeCard').onclick = e => {
-  if (e.target.closest('#wakeBtn')) { S.wake[TODAY] = Date.now(); save(); renderWake(); burst = 1; toast('С добрым утром'); }
-  if (e.target.closest('#unwake')) { delete S.wake[TODAY]; save(); renderWake(); }
+  if (e.target.closest('#wakeBtn')) { const d = new Date(); sleepOf(TODAY).wake = `${pad(d.getHours())}:${pad(d.getMinutes())}`; save(); renderWake(); burst = 1; toast('С добрым утром'); }
+};
+$('wakeCard').onchange = e => {
+  if (e.target.id === 'bedT') sleepOf(TODAY).bed = e.target.value;
+  if (e.target.id === 'wakeT') sleepOf(TODAY).wake = e.target.value;
+  save(); renderWake();
 };
 function renderPlan() {
   const p = plan();
@@ -905,6 +936,7 @@ const VOICE_SCHEMA = obj({
   incomes: { type: 'array', items: obj({ amount: { type: 'number' }, source: { type: 'string', enum: Object.keys(INC) }, note: { type: 'string' } }) },
   mood: obj({ level: { type: 'integer', enum: [0, 1, 2, 3, 4, 5] }, tags: { type: 'array', items: { type: 'string', enum: TAGS.map(t => t[0]) } } }),
   woke_up: { type: 'boolean' },
+  sleep: obj({ bed: { type: 'string' }, wake: { type: 'string' } }),
   tired: { type: 'boolean' },
   reply: { type: 'string' },
 });
@@ -914,7 +946,8 @@ const VOICE_SYS = `Ты — «Пилот», ИИ-помощник в прило�
 - expenses: каждая трата отдельно. amount — сумма в рублях числом («3к» = 3000, «полторашка» = 1500, «трёшка» = 3000). category: car — всё про машину (бензин, мойка, ремонт, парковка, штрафы, страховка); food — продукты и магазины; cafe — кафе, кофе, рестораны, фастфуд, готовая еда; home — аренда, коммуналка, связь; fun — развлечения и подписки; other — всё остальное. note — 1–3 слова, что купил.
 - incomes: каждый доход. source: salary — зарплата/аванс, freelance — фриланс и проекты, side — подработка и продажи вещей, other — остальное. note — 1–3 слова.
 - mood: level 1–5, если человек говорит о настроении или состоянии (1 разбит, 2 так себе, 3 нормально, 4 хорошо, 5 огонь), иначе 0. tags — причины из списка (sleep сон, work работа, money деньги, people люди, alone одиночество, health здоровье, move мало движения, weather погода).
-- woke_up: true, если говорит, что только что проснулся/встал.
+- woke_up: true, если говорит, что только что проснулся/встал (без конкретного времени).
+- sleep: если называет, во сколько лёг/заснул (bed) и/или встал/проснулся (wake) — время в формате ЧЧ:ММ по 24 часа («лёг в час ночи» = 01:00, «лёг в 11» = 23:00, «встал в 9» = 09:00). Чего не назвал — пустая строка.
 - tired: true, если жалуется на усталость или недосып.
 - reply: 1–2 коротких предложения от пилота: что понял и что сделаешь. По-дружески, на «ты», без эмодзи.`;
 const MOOD_SCHEMA = obj({
@@ -922,13 +955,13 @@ const MOOD_SCHEMA = obj({
   now: { type: 'array', items: obj({ icon: { type: 'string', enum: ICONS }, text: { type: 'string' }, minutes: { type: 'integer' } }) },
   tomorrow: { type: 'array', items: obj({ icon: { type: 'string', enum: ICONS }, text: { type: 'string' } }) },
 });
-const MOOD_SYS = `Ты — «Пилот», тёплый и практичный ИИ-коуч в приложении для планирования жизни. Пользователь только что отметил своё настроение. По его реальным данным (подъём, дела, деньги, история настроения, заметка) сделай короткий разбор:
+const MOOD_SYS = `Ты — «Пилот», тёплый и практичный ИИ-коуч в приложении для планирования жизни. Пользователь только что отметил своё настроение. По его реальным данным (сон: во сколько лёг, встал и сколько спал; дела, деньги, история настроения, заметка) сделай короткий разбор:
 - see: 2–4 предложения — что ты видишь и что, скорее всего, влияет. Опирайся только на то, что есть в данных; если данных мало, честно скажи и опирайся на заметку и причины. Без морализаторства и банальностей.
 - now: ровно 2 простых действия, чтобы поднять дух прямо сейчас (от 2 до 30 минут), с подходящими иконками.
 - tomorrow: ровно 3 конкретных действия на завтра, которые реально улучшат день, с подходящими иконками.
 Пиши по-русски, на «ты», просто и по-человечески, без эмодзи и без медицинских диагнозов. Если в заметке есть признаки кризиса или мыслей о том, чтобы навредить себе, — мягко скажи об этом в see и предложи прямо сейчас поговорить с близким человеком или позвонить на телефон доверия.`;
 const INS_SCHEMA = obj({ insights: { type: 'array', items: obj({ icon: { type: 'string', enum: ICONS }, title: { type: 'string' }, text: { type: 'string' }, action: { type: 'string' } }) } });
-const INS_SYS = `Ты — «Пилот», ИИ-аналитик личной жизни. Тебе дан дневник пользователя по дням: время подъёма, настроение и его причины, сделанные дела, траты и доходы по категориям. Найди 3–5 самых полезных закономерностей и связей (например: подъём ↔ настроение, настроение ↔ траты, дела ↔ настроение, на что уходят деньги). Опирайся только на данные, называй конкретные цифры. Если данных мало для вывода — так и скажи в одном из пунктов и подскажи, что записывать.
+const INS_SYS = `Ты — «Пилот», ИИ-аналитик личной жизни. Тебе дан дневник пользователя по дням: сон (во сколько лёг, встал, сколько спал), настроение и его причины, сделанные дела, траты и доходы по категориям. Найди 3–5 самых полезных закономерностей и связей (например: сон и время отбоя ↔ подъём и настроение, настроение ↔ траты, дела ↔ настроение, на что уходят деньги). Опирайся только на данные, называй конкретные цифры. Если данных мало для вывода — так и скажи в одном из пунктов и подскажи, что записывать.
 title — сам вывод одной фразой. text — 1–2 предложения с цифрами. action — одно конкретное действие (коротко, до 6 слов). Пиши по-русски, на «ты», без эмодзи.`;
 
 function dayRow(k) {
@@ -936,14 +969,14 @@ function dayRow(k) {
   const sp = expenses.filter(x => x.d === k), inc = income.filter(x => x.d === k);
   return {
     date: k, weekday: new Date(k + 'T12:00').toLocaleDateString('ru-RU', { weekday: 'short' }),
-    woke_up: S.wake[k] ? hhmm(S.wake[k]) : null, tired: !!S.tired[k],
+    went_to_bed: S.sleep[k]?.bed || null, woke_up: S.sleep[k]?.wake || null, slept_hours: sleepMins(S.sleep[k]) != null ? +(sleepMins(S.sleep[k]) / 60).toFixed(1) : null, tired: !!S.tired[k],
     mood: m ? m.v : null, mood_reasons: m ? m.tags.map(x => TAGS.find(y => y[0] === x)?.[1]) : [], mood_note: m?.note || null,
     tasks_done: t.filter(x => x.done).map(x => x.t), tasks_not_done: t.filter(x => !x.done).map(x => x.t),
     spent: sp.reduce((s, x) => s + x.a, 0), spent_by_category: Object.fromEntries(Object.keys(EXP).map(c => [EXP[c].n, sp.filter(x => x.s === c).reduce((s, x) => s + x.a, 0)]).filter(([, v]) => v)),
     earned: inc.reduce((s, x) => s + x.a, 0),
   };
 }
-const dayHasData = k => !!(S.wake[k] || S.moods[k] || (S.tasks[k] || []).length || expenses.some(x => x.d === k) || income.some(x => x.d === k));
+const dayHasData = k => !!(S.sleep[k]?.bed || S.sleep[k]?.wake || S.moods[k] || (S.tasks[k] || []).length || expenses.some(x => x.d === k) || income.some(x => x.d === k));
 async function analyzeAI(v, tags, note) {
   const [ma, mb] = range('month');
   const ctx = {
@@ -959,15 +992,15 @@ async function analyzeAI(v, tags, note) {
 // ====== ИНСАЙТЫ ======
 function renderInsights() {
   const days = lastDays(30).filter(dayHasData);
-  const w7 = lastDays(7).filter(k => S.wake[k]).map(k => { const d = new Date(S.wake[k]); return d.getHours() * 60 + d.getMinutes(); });
+  const w7 = lastDays(7).filter(k => S.sleep[k]?.wake).map(k => toMin(S.sleep[k].wake)), d7 = lastDays(7).map(k => sleepMins(S.sleep[k])).filter(x => x != null);
   const m7 = lastDays(7).filter(k => S.moods[k]).map(k => S.moods[k].v);
   const avgW = w7.length ? Math.round(w7.reduce((a, b) => a + b) / w7.length) : null;
-  $('insStats').innerHTML = `<div class="metric"><b>${days.length}</b><span>дней с записями</span></div>
+  $('insStats').innerHTML = `<div class="metric"><b>${d7.length ? durTxt(Math.round(d7.reduce((a, b) => a + b) / d7.length)).replace(' мин', 'м').replace(' ч', 'ч') : '—'}</b><span>сон, 7 дн.</span></div>
     <div class="metric"><b>${avgW != null ? pad(Math.floor(avgW / 60)) + ':' + pad(avgW % 60) : '—'}</b><span>подъём, 7 дн.</span></div>
     <div class="metric"><b>${m7.length ? (m7.reduce((a, b) => a + b) / m7.length).toFixed(1) : '—'}</b><span>настрой, 7 дн.</span></div>`;
   $('insBtn').innerHTML = `${ic('spark', 18, 'iw', 2)} Найти закономерности`;
   $('insBtn').querySelectorAll('svg').forEach(s => s.setAttribute('stroke', '#07070f'));
-  $('insHint').textContent = days.length < 3 ? `Нужно хотя бы 3 дня записей, сейчас ${days.length}. Отмечай подъём, настроение, дела и траты — и пилот найдёт, что на тебя влияет.` : !aiOn() ? 'Для поиска закономерностей подключи ИИ (плашка вверху на главной).' : '';
+  $('insHint').textContent = days.length < 3 ? `Нужно хотя бы 3 дня записей, сейчас ${days.length}. Отмечай сон, настроение, дела и траты — и пилот найдёт, что на тебя влияет.` : !aiOn() ? 'Для поиска закономерностей подключи ИИ (плашка вверху на главной).' : '';
   $('insBtn').disabled = days.length < 3 || !aiOn();
   const ins = S.insights;
   $('insBox').innerHTML = ins ? `<div class="a" style="margin-top:14px">Последний разбор: ${new Date(ins.t).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })}</div>` + ins.items.map(x => `<div class="glass">
@@ -1006,7 +1039,7 @@ $('aiSave').onclick = async () => {
 };
 $('aiOff').onclick = () => { AI.key = ''; storeAI(); $('aiBg').classList.add('hidden'); toast('ИИ отключён'); };
 $('wipe').onclick = () => {
-  if (!confirm('Стереть все дела, деньги, настроение и подъёмы? Ключ ИИ останется.')) return;
+  if (!confirm('Стереть все дела, деньги, настроение и сон? Ключ ИИ останется.')) return;
   try { localStorage.removeItem(STORE); } catch {} location.reload();
 };
 
@@ -1068,7 +1101,15 @@ const INCOME_V = /получил|заработал|пришл[оа]|закин�
 const SPEND_V = /потратил|заплатил|отдал|купил|заправ|ушло|спустил|оплатил|стоил|обошл|на\s+\d|\d\s*(руб|р(?![а-яё])|₽|к(?![а-яё])|тыс)/iu;
 const TIRED = /устал|не выспал|плохо спал|разбит|нет сил/iu;
 function ruleParse(text) {
-  const out = { tasks: [], done_tasks: [], expenses: [], incomes: [], mood: { level: 0, tags: [] }, woke_up: /проснул|встал/iu.test(text), tired: false, reply: '' };
+  const out = { tasks: [], done_tasks: [], expenses: [], incomes: [], mood: { level: 0, tags: [] }, woke_up: false, sleep: { bed: '', wake: '' }, tired: false, reply: '' };
+  const NUMW = { 'полночь': 0, 'час': 1, 'одну': 1, 'два': 2, 'три': 3, 'четыре': 4, 'пять': 5, 'шесть': 6, 'семь': 7, 'восемь': 8, 'девять': 9, 'десять': 10, 'одиннадцать': 11, 'двенадцать': 12 };
+  const HR = `(\\d{1,2}|${Object.keys(NUMW).join('|')})(?![а-яё])(?:[:.](\\d{2}))?`;
+  const tm = verbs => { const m = text.match(new RegExp(`(?:${verbs})[^\\dа-яё]{0,3}(?:[а-яё]+\\s+){0,2}?(?:в|около|где-то в)\\s+${HR}`, 'iu')) || text.match(new RegExp(`(?:${verbs})\\D{0,15}?(\\d{1,2})(?:[:.](\\d{2}))?`, 'iu'));
+    if (!m) return null; const h = /\d/.test(m[1]) ? +m[1] : NUMW[m[1].toLowerCase()]; return [h, +(m[2] || 0), m[1].toLowerCase() === 'полночь']; };
+  const b = tm('л[её]г|заснул|уснул|отрубился');
+  if (b) { let [h, mi, midnight] = b; if (!midnight && h >= 6 && h <= 11) h += 12; if (h === 12) h = 0; out.sleep.bed = `${pad(h % 24)}:${pad(mi)}`; }
+  const w = tm('встал|проснул[а-яё]*');
+  if (w) out.sleep.wake = `${pad(w[0] % 24)}:${pad(w[1])}`; else out.woke_up = /проснул|встал/iu.test(text);
   const mm = text.match(/настроени[а-яё]*\s+([а-яё\s]+?)(?:[,.]|$)/iu);
   if (mm) { const w = mm[1]; out.mood.level = /отлично|огонь|кайф|супер/iu.test(w) ? 5 : /хорош/iu.test(w) ? 4 : /норм/iu.test(w) ? 3 : /так себе|не очень|средне/iu.test(w) ? 2 : /плох|ужас|хренов|говн/iu.test(w) ? 1 : 0; }
   if (out.mood.level) {
@@ -1079,7 +1120,7 @@ function ruleParse(text) {
   }
   const frags = text.split(/[,.;!?]|\s+и\s+|\s+а ещё\s+|\s+ещё\s+|\s+потом\s+/iu).map(s => s.trim()).filter(Boolean);
   for (const f of frags) {
-    if (/настроени|проснул|встал/iu.test(f)) continue;
+    if (/настроени|проснул|встал|л[её]г|заснул|уснул/iu.test(f)) continue;
     if (TIRED.test(f)) { out.tired = true; continue; }
     const am = f.match(AMT), catHit = Object.entries(EXP).find(([, c]) => c.re.test(f));
     if (am && INCOME_V.test(f)) {
@@ -1109,7 +1150,9 @@ function applyParsed(p, note) {
   }
   let doneN = 0;
   for (const name of p.done_tasks || []) { const t = plan().find(x => !x.done && x.t.toLowerCase() === name.toLowerCase()); if (t) { t.done = true; doneN++; } }
-  if (p.woke_up && !S.wake[TODAY]) S.wake[TODAY] = Date.now();
+  if (p.sleep?.bed) sleepOf(TODAY).bed = p.sleep.bed;
+  if (p.sleep?.wake) sleepOf(TODAY).wake = p.sleep.wake;
+  if (p.woke_up && !S.sleep[TODAY]?.wake) { const d = new Date(); sleepOf(TODAY).wake = `${pad(d.getHours())}:${pad(d.getMinutes())}`; }
   if (p.tired) S.tired[TODAY] = true;
   save(); renderPlan(); renderWake(); renderMoney();
   const inSum = p.incomes.reduce((s, x) => s + x.amount, 0), outSum = p.expenses.reduce((s, x) => s + x.amount, 0);
@@ -1117,7 +1160,7 @@ function applyParsed(p, note) {
   if (outSum) said.push(`траты: ${p.expenses.map(x => `${esc(EXP[x.category].n.toLowerCase())} <b>${rub(x.amount)}</b>`).join(', ')}`);
   if (added.length) said.push(`в план: ${esc(added.join(', '))}`);
   if (doneN) said.push(`отметил сделанным: ${doneN}`);
-  if (p.woke_up) said.push('время подъёма');
+  if (p.sleep?.bed || p.sleep?.wake || p.woke_up) said.push('сон');
   if (p.tired) said.push('что ты устал');
   if (p.mood.level) said.push(`настроение «${MOODS[p.mood.level - 1].n.toLowerCase()}»`);
   $('reply').innerHTML = `<div class="reply">${tile('compass')}<div>${p.reply ? esc(p.reply) + '<br><span class="muted" style="font-size:13px">' : ''}Записал: ${said.join('; ') || 'ничего не разобрал, скажи ещё раз'}.${p.reply ? '</span>' : ''}${note ? `<br><span class="down" style="font-size:12px">${esc(note)}</span>` : ''}</div></div>`;
