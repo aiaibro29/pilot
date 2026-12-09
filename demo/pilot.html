@@ -219,6 +219,13 @@
   .native .toast { top: calc(env(safe-area-inset-top) + 8px); }
   .native .sheet { padding-bottom: calc(env(safe-area-inset-bottom) + 24px); }
   .native .field { font-size: 16px; }
+  .pi { cursor: pointer; }
+  .del { width: 28px; height: 28px; border-radius: 9px; display: grid; place-items: center; flex: none; opacity: .45; margin-left: 4px; }
+  .del:active { opacity: 1; background: rgba(255,255,255,.08); }
+  .empty { color: #8d8fb8; font-size: 14px; line-height: 1.45; padding: 6px 0; }
+  .addrow { margin-top: 10px; }
+  .cta:disabled { opacity: .45; }
+  #amountNote { margin-top: 6px; }
 </style>
 <script>if (window.self === window.top && matchMedia('(max-width: 700px)').matches) document.documentElement.classList.add('native');</script>
 </head>
@@ -243,23 +250,17 @@
     <canvas id="orb" width="460" height="460"></canvas>
     <div class="orbcap" id="orbcap"></div>
 
+    <div class="glass" id="wakeCard"></div>
     <div class="glass" id="homeMood"></div>
-
-    <div class="glass">
-      <div class="label" id="lblHealth"></div>
-      <div class="metrics" id="metrics"></div>
-      <div class="energy" id="energy"></div>
-      <button class="switch" id="sleepSwitch">демо: переключить сон</button>
-    </div>
-
     <div class="glass moneymini" id="moneyMini"></div>
-    <div class="glass row" id="hook"></div>
+
     <button class="cta" id="start"></button>
 
     <div class="glass">
       <div class="label" id="lblPlan"></div>
       <div id="reply"></div>
       <div id="plan"></div>
+      <form id="addTaskForm" class="addrow"><input class="field" id="addTaskInput" placeholder="+ Новое дело на сегодня" autocomplete="off"></form>
     </div>
     <div class="glass" id="homeTomorrow" style="display:none"></div>
   </div>
@@ -294,7 +295,7 @@
   <!-- НАСТРОЕНИЕ -->
   <div class="screen page hidden" id="mood">
     <h1>Настрой</h1>
-    <div class="sub" id="moodSub">Как ты сегодня? Честно.</div>
+    <div class="sub">Как ты сегодня? Честно.</div>
     <div class="moodorb" id="moodOrb"></div>
     <div class="moodname" id="moodName"></div>
     <div class="moodpick" id="moodPick"></div>
@@ -316,34 +317,11 @@
   <!-- ИНСАЙТЫ -->
   <div class="screen page hidden" id="insights">
     <h1>Инсайты</h1>
-    <div class="sub">Что пилот заметил за 3 недели</div>
-    <div class="glass">
-      <div class="label" data-ic="moon">Сон и подъём</div>
-      <div class="q">Когда ты ложишься после 2:00, на следующий день встаёшь в среднем в 11:40.</div>
-      <div class="mini" id="m1"></div>
-      <div class="a">Красные — ночи после 2:00. В остальные дни подъём в среднем в 8:50.</div>
-      <span class="act">Включить «отбой в 0:30»</span>
-    </div>
-    <div class="glass">
-      <div class="label" data-ic="smile">Настроение и траты</div>
-      <div class="q">В дни с настроением 1–2 ты тратишь на кафе и «всякое» на 64% больше.</div>
-      <div class="a">Это классическое «заедание» и «закупание» стресса. Пилот предупредит, когда настроение низкое, а ты открываешь доставку.</div>
-    </div>
-    <div class="glass">
-      <div class="label" data-ic="wallet">Деньги и режим</div>
-      <div class="q">В недели, когда ты встаёшь до 9:00, ты зарабатываешь на 23% больше.</div>
-      <div class="a">Ранний подъём даёт в среднем +1 час фокуса в день. При твоей ставке это ≈ 9 500 ₽ в неделю.</div>
-    </div>
-    <div class="glass">
-      <div class="label" data-ic="dumbbell">Спорт и настроение</div>
-      <div class="q">После тренировки или прогулки твоё настроение в среднем на 1,2 балла выше.</div>
-      <div class="a">Поэтому в плохие дни пилот первым делом ставит движение.</div>
-    </div>
-    <div class="glass">
-      <div class="label" data-ic="car">Машина</div>
-      <div class="q">Машина обходится тебе примерно в 19 000 ₽ в месяц. Из них 70% — бензин.</div>
-      <div class="a">Если 2 поездки в неделю заменить на метро, выйдет ≈ 4 000 ₽ экономии в месяц.</div>
-    </div>
+    <div class="sub">Закономерности из твоих данных</div>
+    <div class="metrics" id="insStats" style="margin-top:14px"></div>
+    <button class="cta" id="insBtn"></button>
+    <div class="a" id="insHint" style="text-align:center"></div>
+    <div id="insBox"></div>
   </div>
 
   <button class="mic" id="mic"></button>
@@ -353,17 +331,17 @@
     <div class="wave" id="wave"></div>
     <div class="hint" id="vhint"></div>
     <div class="chipline" id="vchips">
-      <button data-say="day">про день</button><button data-say="spend">про траты</button><button data-say="money">про доход</button><button data-say="mood">про настроение</button>
+      <button data-say="day">пример: день</button><button data-say="spend">траты</button><button data-say="money">доход</button><button data-say="mood">настроение</button>
     </div>
-    <textarea id="vtext" rows="4"></textarea>
+    <textarea id="vtext" rows="4" placeholder="Что у тебя сегодня?"></textarea>
     <button class="cta" id="vdone" style="max-width:300px">Готово</button>
     <button style="color:#8d8fb8;margin-top:14px;font-size:14px" id="vcancel">Отмена</button>
   </div>
 
-  <!-- НАСТРОЙКИ НЕЙРОСЕТИ -->
+  <!-- НАСТРОЙКИ -->
   <div class="sheet-bg hidden" id="aiBg">
     <div class="sheet">
-      <h3>Нейросеть</h3>
+      <h3>Настройки</h3>
       <div class="a" style="margin:-8px 0 4px">OpenAI распознаёт голос, разбирает дела, траты, доходы и делает разбор настроения. Ключ хранится только на этом устройстве и уходит только в OpenAI.</div>
       <label class="flabel">API-ключ OpenAI</label><input class="field" id="aiKey" type="password" placeholder="sk-..." autocomplete="off">
       <label class="flabel">Модель для разбора</label><input class="field" id="aiModel" autocomplete="off">
@@ -371,6 +349,7 @@
       <button class="cta" id="aiSave">Сохранить и проверить</button>
       <div class="a" id="aiStatus" style="text-align:center;min-height:18px"></div>
       <button class="addbtn" id="aiOff" style="margin-top:8px">Отключить ИИ</button>
+      <button class="addbtn" id="wipe" style="margin-top:8px;color:#ff9fb8;border-color:rgba(255,143,163,.35)">Стереть все мои данные</button>
     </div>
   </div>
 
@@ -378,7 +357,8 @@
   <div class="sheet-bg hidden" id="sheetBg">
     <div class="sheet">
       <h3 id="sheetTitle"></h3>
-      <input class="amount" id="amount" inputmode="numeric" placeholder="0 ₽">
+      <input class="amount field-num" id="amount" inputmode="numeric" placeholder="0 ₽">
+      <input class="field" id="amountNote" placeholder="На что / откуда (необязательно)" autocomplete="off">
       <div class="srcpick" id="srcPick"></div>
       <button class="cta" id="saveMoney">Добавить</button>
     </div>
@@ -440,6 +420,7 @@ const P = {
   sun: '<circle cx="12" cy="12" r="3.8"/><path d="M12 2.8v2M12 19.2v2M2.8 12h2M19.2 12h2M5.5 5.5l1.4 1.4M17.1 17.1l1.4 1.4M5.5 18.5l1.4-1.4M17.1 6.9l1.4-1.4"/>',
   wind: '<path d="M3 9h11a3 3 0 1 0-3-3"/><path d="M3 15h15a3 3 0 1 1-3 3"/><path d="M3 12h7"/>',
   calendar: '<rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17"/><path d="M8 3v4M16 3v4"/>',
+  x: '<path d="M7 7l10 10M17 7L7 17"/>',
 };
 function ic(name, size = 20, grad = 'ig', sw = 1.7) {
   return `<svg class="i" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="url(#${grad})" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">${P[name] || P.spark}</svg>`;
@@ -448,92 +429,108 @@ const tile = (name, xl, grad = 'ig') => `<div class="tile ${xl ? 'xl' : ''}">${i
 const rub = n => Math.round(n).toLocaleString('ru-RU').replace(/,/g, ' ') + ' ₽';
 const cap = s => s ? s[0].toUpperCase() + s.slice(1) : s;
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const pad = n => String(n).padStart(2, '0');
+const uid = () => Math.random().toString(36).slice(2, 10);
+const hhmm = ts => { const d = new Date(ts); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
 
-// ====== ПЛАН ДНЯ ======
-let goodSleep = false;
-const BASE = [
-  { id: 'water', ic: 'drop', t: 'Вода и холодный душ', min: 5, why: 'Запускаем тело. 5 минут, и ты человек' },
-  { id: 'bed', ic: 'bed', t: 'Заправить кровать', min: 2, why: 'Первая маленькая победа за день' },
-  { id: 'walk', ic: 'walk', t: 'Прогулка 25 минут', min: 25, why: 'Ты спал мало. Прогулка взбодрит лучше третьего кофе' },
-  { id: 'gym', ic: 'dumbbell', t: 'Тренировка 40 минут', min: 40, why: 'Ты выспался, пульс в норме. Идеальный день для нагрузки' },
-  { id: 'work', ic: 'work', t: 'Отчёт: самая сложная часть', min: 50, why: 'Одна сессия фокуса. Телефон в другую комнату', earn: true },
-  { id: 'dish', ic: 'washer', t: 'Разгрузить посудомойку', min: 5, why: 'Она стоит чистая со вчера. 5 минут, и кухня свободна' },
-  { id: 'wash', ic: 'shirt', t: 'Закинуть стирку', min: 2, why: '4 дня без стирки. Только закинуть, развесишь потом' },
-  { id: 'plates', ic: 'plates', t: 'Помыть посуду после ужина', min: 10, why: 'Вечером себе спасибо скажешь утром' },
-  { id: 'plan', ic: 'pen', t: 'Голосом: план на завтра', min: 3, why: 'Чтобы утром было ради чего вставать' },
-];
-let workTitle = null, plan = [], doneIds = new Set(), skipped = {}, newIds = new Set(), tomorrow = [];
+// ====== ДАННЫЕ (хранятся только на телефоне) ======
+const STORE = 'pilot-data-v1';
+let S = null;
+try { S = JSON.parse(localStorage.getItem(STORE)); } catch {}
+S = Object.assign({ tasks: {}, income: [], expenses: [], moods: {}, wake: {}, tired: {}, carried: {}, goal: 0, budget: 0, insights: null }, S || {});
+const save = () => { try { localStorage.setItem(STORE, JSON.stringify(S)); } catch {} };
 
-function buildPlan() {
-  const ids = goodSleep ? ['water', 'bed', 'work', 'gym', 'dish', 'wash', 'plates', 'plan'] : ['water', 'bed', 'dish', 'walk', 'work', 'wash', 'plates', 'plan'];
-  const extra = plan.filter(p => p.custom);
-  plan = ids.map(id => ({ ...BASE.find(b => b.id === id) }));
-  const w = plan.find(p => p.id === 'work');
-  if (workTitle) w.t = workTitle;
-  if (!goodSleep) w.why = 'После прогулки голова включится. 50 минут фокуса, не больше';
-  plan.splice(3, 0, ...extra);
+const dKey = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const today = new Date(); today.setHours(12, 0, 0, 0);
+const TODAY = dKey(today), TOMORROW = dKey(new Date(+today + 864e5));
+const income = S.income, expenses = S.expenses;
+const plan = () => (S.tasks[TODAY] ||= []);
+const tmrTasks = () => (S.tasks[TOMORROW] ||= []);
+
+// Новый день: несделанное со вчера переезжает на сегодня
+(function carryOver() {
+  if (S.carried[TODAY]) return;
+  const prev = Object.keys(S.tasks).filter(k => k < TODAY && S.tasks[k].length).sort().pop();
+  if (prev) {
+    const left = S.tasks[prev].filter(t => !t.done).map(t => ({ ...t, id: uid(), why: t.why || 'Перенёс со вчера' }));
+    if (left.length) S.tasks[TODAY] = [...left, ...(S.tasks[TODAY] || [])];
+  }
+  S.carried[TODAY] = true; save();
+})();
+
+const TASK_KW = [[/отч[её]т|работ|проект|задач|созвон по работе/iu, 'work', 50], [/встреч|созвон/iu, 'users', 60], [/куп|магаз|продукт/iu, 'cart', 30], [/позвон|мам|пап|друг/iu, 'phone', 15],
+  [/спорт|зал|бег|трен|отжим|присед/iu, 'dumbbell', 40], [/гуля|прогул/iu, 'walk', 30], [/посудомо/iu, 'washer', 5], [/посуд/iu, 'plates', 10], [/стир|вещи/iu, 'shirt', 5], [/убор|пылесос/iu, 'washer', 20],
+  [/вод[ауы]|душ/iu, 'drop', 5], [/кроват|спать|сон/iu, 'bed', 5], [/план|запис|напис/iu, 'pen', 10], [/машин|бенз|мойк/iu, 'car', 30]];
+const guessTask = title => { const m = TASK_KW.find(([re]) => re.test(title)); return m ? { ic: m[1], min: m[2] } : { ic: 'spark', min: 15 }; };
+function addTask(day, title, extra = {}) {
+  const list = (S.tasks[day] ||= []);
+  if (list.some(t => t.t.toLowerCase() === title.toLowerCase() && !t.done)) return null;
+  const g = guessTask(title);
+  const t = { id: uid(), ic: g.ic, t: cap(title.trim()), min: g.min, why: '', done: false, ...extra };
+  list.push(t); return t;
 }
-function renderHealth() {
-  const m = goodSleep ? [['7ч 52м', 'сон'], ['58', 'пульс покоя'], ['92', 'HRV, мс']] : [['5ч 14м', 'сон'], ['67', 'пульс покоя'], ['41', 'HRV, мс']];
-  $('metrics').innerHTML = m.map(([b, s]) => `<div class="metric"><b>${b}</b><span>${s}</span></div>`).join('');
-  $('energy').innerHTML = goodSleep
-    ? `${tile('bolt')}<div><b>Энергия высокая.</b> <span class="muted">Сложную задачу ставлю на утро, тренировку на день.</span></div>`
-    : `${tile('battery')}<div><b>Энергия ниже нормы.</b> <span class="muted">Начнём с лёгкого, спорт заменил прогулкой, отчёт после неё.</span></div>`;
-  $('headline').textContent = goodSleep ? 'Доброе утро. Ты на заряде, давай возьмём сложное.' : 'Доброе утро. Сегодня делаем день лёгким.';
+
+// ====== ГЛАВНАЯ ======
+let newIds = new Set(), skipped = {};
+function greeting() { const h = new Date().getHours(); return h < 5 ? 'Доброй ночи' : h < 12 ? 'Доброе утро' : h < 18 ? 'Добрый день' : 'Добрый вечер'; }
+function renderHeadline() {
+  const p = plan(), left = p.filter(t => !t.done).length;
+  const tail = !p.length ? 'Расскажи пилоту, что у тебя сегодня.' : !left ? 'Всё сделано. Красава.' : S.tired[TODAY] ? 'Сегодня делаем день лёгким.' : `${left} ${left === 1 ? 'дело' : left < 5 ? 'дела' : 'дел'} на сегодня. Погнали.`;
+  $('headline').textContent = `${greeting()}. ${tail}`;
 }
+function renderWake() {
+  const w = S.wake[TODAY];
+  const recent = Object.entries(S.wake).filter(([k]) => k < TODAY).sort().slice(-7).map(([, ts]) => { const d = new Date(ts); return d.getHours() * 60 + d.getMinutes(); });
+  const avg = recent.length ? Math.round(recent.reduce((a, b) => a + b) / recent.length) : null;
+  const avgTxt = avg != null ? `<span class="muted" style="font-size:13px">в среднем за неделю ${pad(Math.floor(avg / 60))}:${pad(avg % 60)}</span>` : '';
+  $('wakeCard').innerHTML = w
+    ? `<div class="row">${tile('sun')}<div style="flex:1"><div class="label" style="margin:0 0 2px">Подъём</div><b style="font-size:18px">${hhmm(w)}</b> ${avgTxt}</div><button class="tile" id="unwake" title="Отменить">${ic('refresh', 16, 'iw')}</button></div>
+       ${S.tired[TODAY] ? `<div class="energy">${tile('battery')}<div><b>Ты устал.</b> <span class="muted">Пилот не будет грузить: сначала лёгкое.</span></div></div>` : ''}`
+    : `<button class="row" id="wakeBtn" style="width:100%;text-align:left">${tile('sun')}<div style="flex:1"><b>Я проснулся</b><div class="muted" style="font-size:13px">Нажми, как встал — пилот запомнит время</div></div>${ic('plus', 18, 'iw', 2)}</button>`;
+}
+$('wakeCard').onclick = e => {
+  if (e.target.closest('#wakeBtn')) { S.wake[TODAY] = Date.now(); save(); renderWake(); burst = 1; toast('С добрым утром'); }
+  if (e.target.closest('#unwake')) { delete S.wake[TODAY]; save(); renderWake(); }
+};
 function renderPlan() {
-  $('plan').innerHTML = plan.map(p => `<div class="pi ${doneIds.has(p.id) ? 'done' : ''} ${newIds.has(p.id) ? 'new' : ''}">${tile(p.ic)}<span class="tt">${esc(p.t)}</span><span class="m">${p.min} мин</span></div>`).join('');
+  const p = plan();
+  $('plan').innerHTML = p.length ? p.map(t => `<div class="pi ${t.done ? 'done' : ''} ${newIds.has(t.id) ? 'new' : ''}" data-id="${t.id}">${tile(t.ic)}<span class="tt">${esc(t.t)}</span><span class="m">${t.min} мин</span><button class="del" data-del="${t.id}">${ic('x', 14, 'iw', 2)}</button></div>`).join('')
+    : `<div class="empty">Пока пусто. Нажми на микрофон и расскажи, что у тебя сегодня, или впиши дело ниже.</div>`;
   newIds.clear();
-  const n = plan.filter(p => doneIds.has(p.id)).length;
-  $('orbcap').textContent = `Твоя сфера · ${n} из ${plan.length}`;
-  orbTarget = n / plan.length;
-  $('start').innerHTML = n === plan.length ? `${ic('trophy', 20, 'iw', 2)} День закрыт` : `${ic('play', 18, 'iw', 2)} ${n ? 'Продолжить' : 'Погнали · первое дело'}`;
+  const n = p.filter(t => t.done).length;
+  $('orbcap').textContent = p.length ? `Твоя сфера · ${n} из ${p.length}` : 'Твоя сфера ждёт первых дел';
+  orbTarget = p.length ? n / p.length : 0;
+  $('start').disabled = !p.length;
+  $('start').innerHTML = !p.length ? `${ic('plus', 18, 'iw', 2)} Добавь первое дело` : n === p.length ? `${ic('trophy', 20, 'iw', 2)} День закрыт` : `${ic('play', 18, 'iw', 2)} ${n ? 'Продолжить' : 'Погнали · первое дело'}`;
   $('start').querySelectorAll('svg').forEach(s => s.setAttribute('stroke', '#07070f'));
-  $('homeTomorrow').style.display = tomorrow.length ? '' : 'none';
-  $('homeTomorrow').innerHTML = `<div class="label">${ic('calendar', 14)} Завтра · от пилота</div>` + tomorrow.map(t => `<div class="pi">${tile(t.ic)}<span class="tt">${esc(t.t)}</span></div>`).join('');
+  const tm = S.tasks[TOMORROW] || [];
+  $('homeTomorrow').style.display = tm.length ? '' : 'none';
+  $('homeTomorrow').innerHTML = `<div class="label">${ic('calendar', 14)} Завтра</div>` + tm.map(t => `<div class="pi" data-tid="${t.id}">${tile(t.ic)}<span class="tt">${esc(t.t)}</span><button class="del" data-tdel="${t.id}">${ic('x', 14, 'iw', 2)}</button></div>`).join('');
+  renderHeadline();
 }
-$('sleepSwitch').onclick = () => { goodSleep = !goodSleep; buildPlan(); renderHealth(); renderPlan(); toast(goodSleep ? 'Сценарий: выспался' : 'Сценарий: не выспался'); };
+$('plan').onclick = e => {
+  const del = e.target.closest('[data-del]');
+  if (del) { S.tasks[TODAY] = plan().filter(t => t.id !== del.dataset.del); save(); renderPlan(); return; }
+  const row = e.target.closest('[data-id]'); if (!row) return;
+  const t = plan().find(x => x.id === row.dataset.id); t.done = !t.done; if (t.done) burst = 1; save(); renderPlan();
+};
+$('homeTomorrow').onclick = e => { const d = e.target.closest('[data-tdel]'); if (d) { S.tasks[TOMORROW] = tmrTasks().filter(t => t.id !== d.dataset.tdel); save(); renderPlan(); } };
+$('addTaskForm').onsubmit = e => {
+  e.preventDefault(); const v = $('addTaskInput').value.trim(); if (!v) return;
+  const t = addTask(TODAY, v); if (t) newIds.add(t.id); save(); $('addTaskInput').value = ''; renderPlan();
+};
 
 // ====== ДЕНЬГИ ======
 const INC = { salary: { n: 'Зарплата', ic: 'work' }, freelance: { n: 'Фриланс', ic: 'laptop' }, side: { n: 'Подработка', ic: 'bolt' }, other: { n: 'Другое', ic: 'gift' } };
 const EXP = {
   car: { n: 'Машина', ic: 'car', re: /машин|бенз|заправ|топлив|мойк|шиномонтаж|ремонт|парков|штраф|осаго|каско|масл|запчаст|сервис/iu },
   food: { n: 'Продукты', ic: 'cart', re: /продукт|магаз|пят[её]роч|перекр[её]ст|ашан|лент[аеу]|вкусвилл|доставк|самокат/iu },
-  cafe: { n: 'Кафе и кофе', ic: 'coffee', re: /кафе|коф|ресторан|обед|ужин|бар(?![а-яё])|шаурм|бургер|пицц|суши/iu },
+  cafe: { n: 'Кафе и кофе', ic: 'coffee', re: /кафе|коф|ресторан|обед|ужин|бар(?![а-яё])|шаурм|бургер|пицц|суши|макдак|вкусно/iu },
   home: { n: 'Дом и счета', ic: 'house', re: /аренд|квартир|коммунал|жкх|свет(?![а-яё])|интернет|связь|мобильн/iu },
   fun: { n: 'Развлечения', ic: 'ticket', re: /кино|игр|подписк|концерт|клуб|кальян|steam|стим/iu },
   other: { n: 'Всякое', ic: 'box', re: /озон|ozon|вайлдберр|wb(?![a-z])|всяк|фигн|ерунд|хрен/iu },
 };
-const today = new Date(); today.setHours(12, 0, 0, 0);
-const dKey = d => d.toISOString().slice(0, 10);
-let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-const pick = a => a[Math.floor(rnd() * a.length)];
-let income = [], expenses = [];
-(function genDemo() {
-  for (let i = 400; i >= 0; i--) {
-    const d = new Date(today); d.setDate(d.getDate() - i); const k = dKey(d), dd = d.getDate();
-    if (dd === 5) income.push({ d: k, a: 70000, s: 'salary', note: 'Зарплата, аванс' });
-    if (dd === 20) income.push({ d: k, a: 70000 + (d.getMonth() % 3) * 5000, s: 'salary', note: 'Зарплата' });
-    if (rnd() < .13) income.push({ d: k, a: Math.round(8 + rnd() * 30) * 1000, s: 'freelance', note: pick(['Лендинг', 'Правки по проекту', 'Консультация', 'Дизайн баннеров']) });
-    if (rnd() < .1) income.push({ d: k, a: Math.round(2 + rnd() * 6) * 500, s: 'side', note: pick(['Помог с переездом', 'Продал на Авито', 'Подработка']) });
-    if (dd === 1) expenses.push({ d: k, a: 35000, s: 'home', note: 'Аренда' });
-    if (dd === 10) expenses.push({ d: k, a: 6400, s: 'home', note: 'Коммуналка' });
-    if (dd === 15) expenses.push({ d: k, a: 900, s: 'home', note: 'Интернет и связь' });
-    if (rnd() < .7) expenses.push({ d: k, a: Math.round(3 + rnd() * 22) * 100, s: 'food', note: pick(['Пятёрочка', 'Продукты', 'Доставка Самокат', 'ВкусВилл']) });
-    if (rnd() < .35) expenses.push({ d: k, a: Math.round(2 + rnd() * 9) * 100, s: 'cafe', note: pick(['Кофе', 'Обед', 'Шаурма', 'Ужин с друзьями']) });
-    if (rnd() < .2) expenses.push({ d: k, a: Math.round(28 + rnd() * 14) * 100, s: 'car', note: 'Бензин' });
-    if (rnd() < .05) expenses.push({ d: k, a: 800, s: 'car', note: 'Мойка' });
-    if (rnd() < .012) expenses.push({ d: k, a: Math.round(8 + rnd() * 10) * 1000, s: 'car', note: pick(['Ремонт подвески', 'ТО', 'Шиномонтаж']) });
-    if (rnd() < .1) expenses.push({ d: k, a: Math.round(5 + rnd() * 25) * 100, s: 'fun', note: pick(['Кино', 'Подписки', 'Бар', 'Игра в Steam']) });
-    if (rnd() < .15) expenses.push({ d: k, a: Math.round(3 + rnd() * 25) * 100, s: 'other', note: pick(['Озон', 'Wildberries', 'Подарок', 'Аптека']) });
-  }
-  // для правдоподобия: в этом месяце машина «съела» больше обычного
-  const k = dKey(new Date(today.getFullYear(), today.getMonth(), Math.max(1, today.getDate() - 2), 12));
-  expenses.push({ d: k, a: 14500, s: 'car', note: 'Ремонт: колодки и диски' });
-})();
-const GOAL = 250000, BUDGET = 120000;
 let kind = 'in', period = 'week', shownTotal = 0;
-
 function range(p, shift = 0) {
   const s = new Date(today), e = new Date(today);
   if (p === 'week') { const wd = (today.getDay() + 6) % 7; s.setDate(today.getDate() - wd - 7 * shift); e.setTime(s.getTime()); e.setDate(s.getDate() + 6); }
@@ -544,6 +541,18 @@ function range(p, shift = 0) {
 const list = () => kind === 'in' ? income : expenses;
 const CATS = () => kind === 'in' ? INC : EXP;
 const sumIn = (a, b, arr = list(), cat) => arr.filter(x => x.d >= a && x.d <= b && (!cat || x.s === cat)).reduce((t, x) => t + x.a, 0);
+function usualToDate(c) {
+  let avg = 0, months = 0;
+  for (let sh = 1; sh <= 3; sh++) {
+    const [x, xe, xs] = range('month', sh); if (!expenses.some(e => e.d >= x && e.d <= xe)) continue;
+    const y = new Date(xs); y.setDate(Math.min(today.getDate(), new Date(xs.getFullYear(), xs.getMonth() + 1, 0).getDate()));
+    avg += sumIn(x, dKey(y), expenses, c); months++;
+  }
+  return months ? Math.round(avg / months) : 0;
+}
+function addMoney(isIncome, a, s, note) {
+  (isIncome ? income : expenses).push({ id: uid(), d: TODAY, a: Math.round(a), s, note: cap(note) || (isIncome ? INC : EXP)[s].n, t: Date.now() });
+}
 
 function renderMoney() {
   const hot = kind === 'out';
@@ -554,11 +563,12 @@ function renderMoney() {
   const elapsed = Math.round((today - s) / 864e5);
   const pe = new Date(range(period, 1)[2]); pe.setDate(pe.getDate() + elapsed);
   const prev = sumIn(pa, dKey(pe));
-  const delta = prev ? Math.round((total - prev) / prev * 100) : 0;
-  const good = hot ? delta <= 0 : delta >= 0;
   const word = { week: 'прошлой неделе', month: 'прошлому месяцу', year: 'прошлому году' }[period];
   animateNum(total);
-  $('mDelta').innerHTML = `<span class="${good ? 'up' : 'down'}">${delta >= 0 ? '▲' : '▼'} ${Math.abs(delta)}%</span> <span class="muted" style="font-size:13px">к ${word} на эту дату</span>`;
+  if (prev) {
+    const delta = Math.round((total - prev) / prev * 100), good = hot ? delta <= 0 : delta >= 0;
+    $('mDelta').innerHTML = `<span class="${good ? 'up' : 'down'}">${delta >= 0 ? '▲' : '▼'} ${Math.abs(delta)}%</span> <span class="muted" style="font-size:13px">к ${word} на эту дату</span>`;
+  } else $('mDelta').innerHTML = `<span class="muted" style="font-size:13px">Сравнение с ${word} появится, когда накопятся данные</span>`;
   const inc = sumIn(a, b, income), exp = sumIn(a, b, expenses), bal = inc - exp;
   $('mBal').innerHTML = `<div class="metric"><b class="grad">${rub(inc)}</b><span>пришло</span></div><div class="metric"><b class="grad hot">${rub(exp)}</b><span>ушло</span></div>
     <div class="metric"><b style="color:${bal >= 0 ? '#34f5c5' : '#ff8fa3'}">${bal >= 0 ? '+' : '−'}${rub(Math.abs(bal))}</b><span>осталось</span></div>`;
@@ -566,10 +576,10 @@ function renderMoney() {
   let cols = [];
   if (period === 'week') {
     const names = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
-    for (let i = 0; i < 7; i++) { const d = new Date(s); d.setDate(s.getDate() + i); const k = dKey(d); cols.push({ v: sumIn(k, k), l: names[i], today: k === dKey(today), future: d > today }); }
+    for (let i = 0; i < 7; i++) { const d = new Date(s); d.setDate(s.getDate() + i); const k = dKey(d); cols.push({ v: sumIn(k, k), l: names[i], today: k === TODAY, future: d > today }); }
   } else if (period === 'month') {
     const days = new Date(s.getFullYear(), s.getMonth() + 1, 0).getDate();
-    for (let i = 1; i <= days; i++) { const d = new Date(s); d.setDate(i); const k = dKey(d); cols.push({ v: d > today ? 0 : sumIn(dKey(s), k), l: i % 5 === 1 ? i : '', today: k === dKey(today), future: d > today }); }
+    for (let i = 1; i <= days; i++) { const d = new Date(s); d.setDate(i); const k = dKey(d); cols.push({ v: d > today ? 0 : sumIn(dKey(s), k), l: i % 5 === 1 ? i : '', today: k === TODAY, future: d > today }); }
   } else {
     const mn = ['Я', 'Ф', 'М', 'А', 'М', 'И', 'И', 'А', 'С', 'О', 'Н', 'Д'];
     for (let m = 0; m < 12; m++) { const ms = new Date(s.getFullYear(), m, 1, 12), me = new Date(s.getFullYear(), m + 1, 0, 12);
@@ -582,72 +592,85 @@ function renderMoney() {
 
   const [ma, mb] = range('month');
   const dim = new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate(), daysLeft = dim - today.getDate() + 1;
+  const G = hot ? 'ih' : 'ig';
   if (!hot) {
-    const mt = sumIn(ma, mb, income), need = Math.max(0, GOAL - mt);
-    $('mGoal').innerHTML = `<div class="label">${ic('target', 14)} Цель месяца</div>
-      <div class="row" style="justify-content:space-between"><b style="font-size:18px">${rub(mt)}</b><span class="muted" style="font-size:14px">из ${rub(GOAL)}</span></div>
-      <div class="goalbar"><div style="width:${Math.min(100, mt / GOAL * 100)}%"></div></div>
-      <div class="a" style="margin:0">${need ? `Осталось ${rub(need)} за ${daysLeft} дн. Это ≈ <b style="color:#fff">${rub(need / daysLeft)}</b> в день.` : 'Цель закрыта. Время поставить новую.'}</div>`;
-    $('mRate').innerHTML = `<div class="label">${ic('clock', 14)} Твоя ставка фокуса</div>
-      <div class="bignum" style="font-size:30px;margin:0">≈ 1 900 ₽<span class="muted" style="font-size:15px;font-weight:500"> / час</span></div>
-      <div class="a">Столько в среднем приносит час глубокой работы. Пилот показывает эту цифру на рабочих карточках, чтобы залипание в телефон имело цену.</div>`;
+    const mt = sumIn(ma, mb, income), need = Math.max(0, S.goal - mt);
+    $('mGoal').innerHTML = !S.goal ? `<button class="row" data-set="goal" style="width:100%;text-align:left">${tile('target')}<div><b>Задать цель дохода на месяц</b><div class="muted" style="font-size:13px">Пилот посчитает, сколько нужно в день</div></div></button>`
+      : `<div data-set="goal"><div class="label">${ic('target', 14)} Цель месяца · изменить</div>
+      <div class="row" style="justify-content:space-between"><b style="font-size:18px">${rub(mt)}</b><span class="muted" style="font-size:14px">из ${rub(S.goal)}</span></div>
+      <div class="goalbar"><div style="width:${Math.min(100, mt / S.goal * 100)}%"></div></div>
+      <div class="a" style="margin:0">${need ? `Осталось ${rub(need)} за ${daysLeft} дн. Это ≈ <b style="color:#fff">${rub(need / daysLeft)}</b> в день.` : 'Цель закрыта. Время поставить новую.'}</div></div>`;
+    $('mRate').style.display = 'none';
   } else {
-    const spent = sumIn(ma, mb, expenses), leftB = BUDGET - spent;
-    $('mGoal').innerHTML = `<div class="label">${ic('target', 14, 'ih')} Бюджет месяца</div>
-      <div class="row" style="justify-content:space-between"><b style="font-size:18px">${rub(spent)}</b><span class="muted" style="font-size:14px">из ${rub(BUDGET)}</span></div>
-      <div class="goalbar hot"><div style="width:${Math.min(100, spent / BUDGET * 100)}%"></div></div>
-      <div class="a" style="margin:0">${leftB > 0 ? `Можно тратить ≈ <b style="color:#fff">${rub(leftB / daysLeft)}</b> в день до конца месяца.` : `Бюджет превышен на ${rub(-leftB)}. Пилот включил режим экономии.`}</div>`;
-    // пилот ищет категорию, которая сильнее всего обгоняет обычный темп
-    // сравниваем с тем, сколько обычно уходит к этому же дню месяца (среднее за 3 прошлых месяца)
+    const spent = sumIn(ma, mb, expenses), leftB = S.budget - spent;
+    $('mGoal').innerHTML = !S.budget ? `<button class="row" data-set="budget" style="width:100%;text-align:left">${tile('target', false, 'ih')}<div><b>Задать бюджет на месяц</b><div class="muted" style="font-size:13px">Пилот подскажет, сколько можно тратить в день</div></div></button>`
+      : `<div data-set="budget"><div class="label">${ic('target', 14, 'ih')} Бюджет месяца · изменить</div>
+      <div class="row" style="justify-content:space-between"><b style="font-size:18px">${rub(spent)}</b><span class="muted" style="font-size:14px">из ${rub(S.budget)}</span></div>
+      <div class="goalbar hot"><div style="width:${Math.min(100, spent / S.budget * 100)}%"></div></div>
+      <div class="a" style="margin:0">${leftB > 0 ? `Можно тратить ≈ <b style="color:#fff">${rub(leftB / daysLeft)}</b> в день до конца месяца.` : `Бюджет превышен на ${rub(-leftB)}.`}</div></div>`;
     let worst = null;
     for (const c in EXP) {
-      let avg = 0; for (let sh = 1; sh <= 3; sh++) { const [x, , xs] = range('month', sh); const y = new Date(xs); y.setDate(Math.min(today.getDate(), new Date(xs.getFullYear(), xs.getMonth() + 1, 0).getDate())); avg += sumIn(x, dKey(y), expenses, c) / 3; }
-      const now = sumIn(ma, mb, expenses, c), over = avg ? (now / avg - 1) : 0;
-      if (now > 3000 && (!worst || over > worst.over)) worst = { c, now, over, avg };
+      const avg = usualToDate(c); if (!avg) continue;
+      const now = sumIn(ma, mb, expenses, c), over = now / avg - 1;
+      if (now > 1000 && (!worst || over > worst.over)) worst = { c, now, over, avg };
     }
-    const top = worst && expenses.filter(x => x.d >= ma && x.d <= mb && x.s === worst.c).sort((p, q) => q.a - p.a)[0];
-    $('mRate').innerHTML = worst && worst.over > .15 ? `<div class="label">${ic('compass', 14, 'ih')} Пилот заметил</div>
-      <div class="row">${tile(EXP[worst.c].ic, false, 'ih')}<div class="q" style="font-size:15px">${EXP[worst.c].n}: уже ${rub(worst.now)} — это на ${Math.round(worst.over * 100)}% выше твоего обычного темпа.</div></div>
-      <div class="a">Самая крупная трата — «${esc(top.note)}» (${rub(top.a)}). Обычно к ${today.getDate()}-му числу на это уходит ≈ ${rub(worst.avg)}.</div>`
-      : `<div class="label">${ic('compass', 14, 'ih')} Пилот заметил</div><div class="q" style="font-size:15px">Траты в пределах обычного. Так держать.</div>`;
+    if (worst && worst.over > .15) {
+      const top = expenses.filter(x => x.d >= ma && x.d <= mb && x.s === worst.c).sort((p, q) => q.a - p.a)[0];
+      $('mRate').style.display = '';
+      $('mRate').innerHTML = `<div class="label">${ic('compass', 14, 'ih')} Пилот заметил</div>
+        <div class="row">${tile(EXP[worst.c].ic, false, 'ih')}<div class="q" style="font-size:15px">${EXP[worst.c].n}: уже ${rub(worst.now)} — на ${Math.round(worst.over * 100)}% больше обычного к этому числу.</div></div>
+        <div class="a">Самая крупная трата — «${esc(top.note)}» (${rub(top.a)}). Обычно к ${today.getDate()}-му уходит ≈ ${rub(worst.avg)}.</div>`;
+    } else $('mRate').style.display = 'none';
   }
-  $('lblSrc').innerHTML = `${ic('trend', 14, hot ? 'ih' : 'ig')} ${hot ? 'Куда ушли' : 'Источники'}`;
-  $('lblTx').innerHTML = `${ic('clock', 14, hot ? 'ih' : 'ig')} ${hot ? 'Последние траты' : 'Последние поступления'}`;
+  $('lblSrc').innerHTML = `${ic('trend', 14, G)} ${hot ? 'Куда ушли' : 'Источники'}`;
+  $('lblTx').innerHTML = `${ic('clock', 14, G)} ${hot ? 'Последние траты' : 'Последние поступления'}`;
   $('addMoney').innerHTML = `${ic('plus', 18, 'iw', 2)} ${hot ? 'Добавить трату' : 'Добавить доход'}`;
 
   const by = {};
   list().filter(x => x.d >= a && x.d <= b).forEach(x => by[x.s] = (by[x.s] || 0) + x.a);
   const ent = Object.entries(by).sort((x, y) => y[1] - x[1]);
-  const G = hot ? 'ih' : 'ig';
   $('mSrc').innerHTML = ent.length ? ent.map(([k, v]) => `<div class="src">${tile(CATS()[k].ic, false, G)}<div style="flex:1"><div class="row"><span class="nm">${CATS()[k].n}</span><span class="am">${rub(v)}</span></div><div class="sh"><div style="width:${v / total * 100}%"></div></div></div></div>`).join('')
-    : '<div class="a">Пока пусто.</div>';
-  const recent = list().filter(x => x.d <= dKey(today)).sort((x, y) => y.d.localeCompare(x.d) || (y.t || 0) - (x.t || 0)).slice(0, 6);
-  $('mTx').innerHTML = recent.map(x => { const d = new Date(x.d + 'T12:00');
-    return `<div class="src">${tile(CATS()[x.s].ic, false, G)}<div><div class="nm">${esc(x.note)}</div><div class="dt">${d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })}</div></div><span class="am ${kind}">${hot ? '−' : '+'}${rub(x.a)}</span></div>`; }).join('');
+    : '<div class="empty">За этот период пока пусто.</div>';
+  const recent = [...list()].sort((x, y) => y.d.localeCompare(x.d) || (y.t || 0) - (x.t || 0)).slice(0, 8);
+  $('mTx').innerHTML = recent.length ? recent.map(x => { const d = new Date(x.d + 'T12:00');
+    return `<div class="src">${tile(CATS()[x.s].ic, false, G)}<div style="min-width:0"><div class="nm">${esc(x.note)}</div><div class="dt">${d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })}</div></div><span class="am ${kind}">${hot ? '−' : '+'}${rub(x.a)}</span><button class="del" data-mdel="${x.id}">${ic('x', 14, 'iw', 2)}</button></div>`; }).join('')
+    : `<div class="empty">Пока ничего. Скажи голосом, например: «${hot ? 'потратил 500 на кофе' : 'получил 20 тысяч за проект'}».</div>`;
 
   const mi = sumIn(ma, mb, income), me = sumIn(ma, mb, expenses);
-  $('moneyMini').innerHTML = `${tile('wallet')}<div style="flex:1;min-width:0"><div class="label" style="margin:0 0 2px">${['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'][today.getMonth()]}</div>
+  $('moneyMini').innerHTML = `${tile('wallet')}<div style="flex:1;min-width:0"><div class="label" style="margin:0 0 2px">${['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'][today.getMonth()]}</div>
     <div class="v">+${rub(mi)}</div></div><div style="text-align:right"><div class="muted" style="font-size:12px">потрачено</div><div class="grad hot" style="font-weight:700;font-variant-numeric:tabular-nums">−${rub(me)}</div></div>`;
 }
+let animId = 0;
 function animateNum(to) {
-  const from = shownTotal, t0 = performance.now();
-  (function step(t) { const k = Math.min(1, (t - t0) / 700), e = 1 - Math.pow(1 - k, 3);
-    shownTotal = from + (to - from) * e; $('mTotal').textContent = (kind === 'out' ? '−' : '') + rub(shownTotal); if (k < 1) requestAnimationFrame(step); })(t0);
+  const from = shownTotal, t0 = performance.now(), my = ++animId;
+  (function step(t) { if (my !== animId) return; const k = Math.min(1, Math.max(0, (t - t0) / 700)), e = 1 - Math.pow(1 - k, 3);
+    shownTotal = from + (to - from) * e; $('mTotal').textContent = (kind === 'out' && to ? '−' : '') + rub(shownTotal); if (k < 1) requestAnimationFrame(step); })(t0);
 }
+$('mGoal').onclick = e => {
+  const b = e.target.closest('[data-set]'); if (!b) return;
+  const isGoal = b.dataset.set === 'goal';
+  const v = prompt(isGoal ? 'Цель дохода на месяц, ₽ (0 — убрать)' : 'Бюджет трат на месяц, ₽ (0 — убрать)', (isGoal ? S.goal : S.budget) || '');
+  if (v === null) return;
+  S[isGoal ? 'goal' : 'budget'] = +String(v).replace(/\D/g, '') || 0; save(); renderMoney();
+};
+$('mTx').onclick = e => {
+  const d = e.target.closest('[data-mdel]'); if (!d || !confirm('Удалить запись?')) return;
+  const arr = list(), i = arr.findIndex(x => x.id === d.dataset.mdel); if (i >= 0) arr.splice(i, 1); save(); renderMoney();
+};
 $('seg').onclick = e => { const b = e.target.closest('button'); if (!b) return; period = b.dataset.p; $('seg').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); renderMoney(); };
-$('kindSeg').onclick = e => { const b = e.target.closest('button'); if (!b) return; setKind(b.dataset.k); };
+$('kindSeg').onclick = e => { const b = e.target.closest('button'); if (b) setKind(b.dataset.k); };
 function setKind(k) { kind = k; $('kindSeg').querySelectorAll('button').forEach(x => x.classList.toggle('on', x.dataset.k === k)); shownTotal = 0; renderMoney(); }
 $('moneyMini').onclick = () => go('money');
 
 let pickSrc = 'freelance';
 function renderPick() { const G = kind === 'out' ? 'ih' : 'ig'; $('srcPick').innerHTML = Object.entries(CATS()).map(([k, v]) => `<button data-s="${k}" class="${k === pickSrc ? 'on' : ''}">${tile(v.ic, false, G)}${v.n}</button>`).join(''); }
 $('srcPick').onclick = e => { const b = e.target.closest('button'); if (b) { pickSrc = b.dataset.s; renderPick(); } };
-$('addMoney').onclick = () => { pickSrc = kind === 'out' ? 'food' : 'freelance'; $('sheetTitle').textContent = kind === 'out' ? 'Новая трата' : 'Новый доход'; renderPick(); $('amount').value = ''; $('sheetBg').classList.remove('hidden'); setTimeout(() => $('amount').focus(), 300); };
+$('addMoney').onclick = () => { pickSrc = kind === 'out' ? 'food' : 'freelance'; $('sheetTitle').textContent = kind === 'out' ? 'Новая трата' : 'Новый доход'; renderPick(); $('amount').value = ''; $('amountNote').value = ''; $('sheetBg').classList.remove('hidden'); setTimeout(() => $('amount').focus(), 300); };
 $('sheetBg').onclick = e => { if (e.target === $('sheetBg')) $('sheetBg').classList.add('hidden'); };
 $('amount').oninput = e => { const v = e.target.value.replace(/\D/g, ''); e.target.value = v ? (+v).toLocaleString('ru-RU') + ' ₽' : ''; };
 $('saveMoney').onclick = () => {
   const a = +$('amount').value.replace(/\D/g, ''); if (!a) return toast('Введи сумму');
-  (kind === 'out' ? expenses : income).push({ d: dKey(today), a, s: pickSrc, note: CATS()[pickSrc].n, t: Date.now() });
+  addMoney(kind === 'in', a, pickSrc, $('amountNote').value.trim()); save();
   $('sheetBg').classList.add('hidden'); renderMoney(); toast(`${kind === 'out' ? '−' : '+'}${rub(a)} записал`);
 };
 
@@ -655,43 +678,35 @@ $('saveMoney').onclick = () => {
 const MOODS = [{ n: 'Разбит', h: 340 }, { n: 'Так себе', h: 285 }, { n: 'Нормально', h: 235 }, { n: 'Хорошо', h: 190 }, { n: 'Огонь', h: 155 }];
 const moodGrad = v => { const h = MOODS[v - 1].h; return `radial-gradient(circle at 32% 30%, hsl(${h},100%,88%), hsl(${h},90%,62%) 38%, hsl(${h + 30},80%,30%) 100%)`; };
 const TAGS = [['sleep', 'Сон'], ['work', 'Работа'], ['money', 'Деньги'], ['people', 'Люди'], ['alone', 'Одиночество'], ['health', 'Здоровье'], ['move', 'Мало движения'], ['weather', 'Погода']];
-let moodVal = 3, moodTags = new Set(), todayMood = null;
-const moodHist = (() => {
-  const r = []; let s2 = 11; const rr = () => (s2 = (s2 * 16807) % 2147483647) / 2147483647;
-  for (let i = 13; i >= 1; i--) { const d = new Date(today); d.setDate(d.getDate() - i); r.push({ d: dKey(d), v: Math.max(1, Math.min(5, Math.round(2.2 + rr() * 2.6 + (i % 4 === 0 ? 1 : 0)))) }); }
-  return r;
-})();
+const todayMood = () => S.moods[TODAY]?.v || null;
+let moodVal = todayMood() || 3, moodTags = new Set(S.moods[TODAY]?.tags || []);
 
-// «ИИ-разбор»: в демо — правила; в настоящем приложении — Claude с контекстом сна, трат, задач и истории настроения
+// Разбор без нейросети — простые правила. С ключом OpenAI разбирает GPT.
 const ADVICE = {
-  sleep: { see: 'Недосып бьёт по настроению сильнее всего: после ночей короче 6 часов твоё настроение в среднем 2,3 из 5.', now: ['sun', 'Дневной сон 20 минут или прогулка на свету', 20], tmr: ['moon', 'Отбой в 0:30, телефон заряжается в другой комнате'] },
+  sleep: { see: 'Недосып сильнее всего бьёт по настроению. Сегодня не геройствуй.', now: ['sun', 'Дневной сон 20 минут или прогулка на свету', 20], tmr: ['moon', 'Отбой до 0:30, телефон заряжается в другой комнате'] },
   work: { see: 'Работа давит. Часто дело не в объёме, а в неясности: непонятно, с чего начать.', now: ['pen', 'Выпиши 3 рабочих дела и выбери самое маленькое', 5], tmr: ['work', 'Первые 50 минут дня — только главная задача, без мессенджеров'] },
-  money: { see: '', now: ['wallet', 'Открой «Деньги» и посмотри траты за неделю — ясность снижает тревогу', 5], tmr: ['cart', 'День без спонтанных покупок: только продукты по списку'] },
+  money: { see: '', now: ['wallet', 'Открой «Деньги» и посмотри траты за неделю — ясность снижает тревогу', 5], tmr: ['cart', 'День без спонтанных покупок: только по списку'] },
   people: { see: 'Напряжение с людьми выматывает сильнее работы.', now: ['phone', 'Напиши тому, с кем тебе легко. Просто «как ты?»', 3], tmr: ['users', 'Сделай один шаг к разговору, который откладываешь'] },
   alone: { see: 'Одиночество — это сигнал, а не приговор. Мозгу нужен живой контакт.', now: ['phone', 'Позвони другу или родителям хотя бы на 10 минут', 10], tmr: ['users', 'Договорись о встрече вживую на выходные'] },
-  health: { see: 'Тело не в ресурсе, и голова это чувствует.', now: ['drop', 'Вода, лёгкая еда и 10 минут на воздухе', 15], tmr: ['bed', 'Лечь на час раньше, тренировку заменить растяжкой'] },
-  move: { see: 'Мало движения тянет настроение вниз. У тебя после прогулки оно в среднем на 1,2 балла выше.', now: ['walk', '10 минут быстрой ходьбы, без телефона', 10], tmr: ['dumbbell', 'Тренировка или прогулка 40 минут до обеда'] },
+  health: { see: 'Тело не в ресурсе, и голова это чувствует.', now: ['drop', 'Вода, лёгкая еда и 10 минут на воздухе', 15], tmr: ['bed', 'Лечь на час раньше'] },
+  move: { see: 'Мало движения тянет настроение вниз. Даже 10 минут ходьбы заметно помогают.', now: ['walk', '10 минут быстрой ходьбы, без телефона', 10], tmr: ['dumbbell', 'Тренировка или прогулка 40 минут до обеда'] },
   weather: { see: 'Серо и темно — это реально влияет, особенно зимой.', now: ['sun', 'Максимум света: открой шторы, включи все лампы', 2], tmr: ['walk', 'Прогулка в обед, пока светло'] },
 };
 function analyze(v, tags) {
-  const tg = [...tags];
-  const [ma, mb] = range('month');
-  ADVICE.money.see = `Деньги тревожат, и это видно в цифрах: в этом месяце уже потрачено ${rub(sumIn(ma, mb, expenses))}, из них на машину ${rub(sumIn(ma, mb, expenses, 'car'))} — больше обычного.`;
-  let see, now, tmr;
-  if (v >= 4) {
-    see = `${v === 5 ? 'Огонь.' : 'Хороший день.'} ${tg.length ? 'Ты отметил: ' + tg.map(t => TAGS.find(x => x[0] === t)[1].toLowerCase()).join(', ') + '. ' : ''}Запомню, что этому помогло: сегодня ты ${doneIds.size ? `закрыл ${doneIds.size} дел` : 'встал в нормальное время'}, а за неделю у тебя ${goodSleep ? 'хороший сон' : 'было 3 прогулки'}.`;
-    now = [['spark', 'Используй заряд: 25 минут на свой проект', 25], ['pen', 'Запиши, что сделало день хорошим — пилот будет это повторять', 2]];
-    tmr = [['clock', 'Подъём в то же время, что сегодня — закрепим ритм'], ['target', 'Один шаг к большой цели, пока есть энергия'], ['phone', 'Поделись настроением: позвони близкому']];
-  } else {
-    const main = tg.length ? tg : (goodSleep ? ['move'] : ['sleep']);
-    see = (v === 1 ? 'Тяжёлый день, и это нормально — не надо чинить его целиком. ' : v === 2 ? 'День так себе. Не страшно, давай чуть подтянем. ' : 'Ровный день. Можно сделать его чуть лучше. ') + main.slice(0, 2).map(t => ADVICE[t].see).join(' ');
-    now = main.slice(0, 2).map(t => ADVICE[t].now);
-    if (now.length < 2) now.push(['wind', 'Дыхание 4–7–8: три круга, прямо сейчас', 2]);
-    tmr = main.slice(0, 2).map(t => ADVICE[t].tmr);
-    tmr.push(v === 1 ? ['bed', 'Облегчённый план: максимум 3 дела, остальное перенесу'] : ['coffee', 'Утренняя миссия: 15 минут на то, что тебе нравится']);
-    if (tmr.length < 3) tmr.push(['walk', 'Прогулка 30 минут до обеда']);
-  }
-  return { see, now, tmr };
+  const tg = [...tags], [ma, mb] = range('month'), spent = sumIn(ma, mb, expenses);
+  ADVICE.money.see = `Деньги тревожат. В этом месяце уже потрачено ${rub(spent)}${S.budget ? ` из бюджета ${rub(S.budget)}` : ''}.`;
+  const done = plan().filter(t => t.done).length;
+  if (v >= 4) return {
+    see: `${v === 5 ? 'Огонь.' : 'Хороший день.'} ${tg.length ? 'Ты отметил: ' + tg.map(t => TAGS.find(x => x[0] === t)[1].toLowerCase()).join(', ') + '. ' : ''}${done ? `Сегодня ты уже закрыл ${done} дел. ` : ''}Запомню этот день, чтобы потом найти, что тебе помогает.`,
+    now: [['spark', 'Используй заряд: 25 минут на свой проект', 25], ['pen', 'Запиши, что сделало день хорошим', 2]],
+    tmr: [['clock', 'Подъём в то же время, что сегодня'], ['target', 'Один шаг к большой цели, пока есть энергия'], ['phone', 'Позвони близкому']],
+  };
+  const main = tg.length ? tg : ['move'];
+  const now = main.slice(0, 2).map(t => ADVICE[t].now), tmr = main.slice(0, 2).map(t => ADVICE[t].tmr);
+  if (now.length < 2) now.push(['wind', 'Дыхание 4–7–8: три круга, прямо сейчас', 2]);
+  tmr.push(v === 1 ? ['bed', 'Лёгкий план: максимум 3 дела'] : ['coffee', '15 минут утром на то, что тебе нравится']);
+  if (tmr.length < 3) tmr.push(['walk', 'Прогулка 30 минут до обеда']);
+  return { see: (v === 1 ? 'Тяжёлый день, и это нормально — не надо чинить его целиком. ' : v === 2 ? 'День так себе. Давай чуть подтянем. ' : 'Ровный день. Можно сделать его чуть лучше. ') + main.slice(0, 2).map(t => ADVICE[t].see).join(' '), now, tmr };
 }
 function renderMoodPicker() {
   $('moodOrb').style.background = moodGrad(moodVal);
@@ -699,19 +714,23 @@ function renderMoodPicker() {
   $('moodName').textContent = MOODS[moodVal - 1].n;
   $('moodPick').innerHTML = MOODS.map((m, i) => `<button data-v="${i + 1}" class="${moodVal === i + 1 ? 'on' : ''}"><div class="dot" style="background:${moodGrad(i + 1)};${moodVal === i + 1 ? `box-shadow:0 0 18px hsla(${m.h},90%,60%,.7)` : ''}"></div>${m.n}</button>`).join('');
   $('tags').innerHTML = TAGS.map(([k, n]) => `<button class="chip ${moodTags.has(k) ? 'on' : ''}" data-t="${k}">${n}</button>`).join('');
-  $('moodSave').innerHTML = `${ic('spark', 18, 'iw', 2)} ${todayMood ? 'Обновить и разобрать' : 'Записать и получить разбор'}`;
+  $('moodSave').innerHTML = `${ic('spark', 18, 'iw', 2)} ${todayMood() ? 'Обновить и разобрать' : 'Записать и получить разбор'}`;
   $('moodSave').querySelectorAll('svg').forEach(s => s.setAttribute('stroke', '#07070f'));
 }
+function lastDays(n) { const r = []; for (let i = n - 1; i >= 0; i--) { const d = new Date(today); d.setDate(d.getDate() - i); r.push(dKey(d)); } return r; }
 function renderMoodHist() {
-  const all = [...moodHist, ...(todayMood ? [{ d: dKey(today), v: todayMood }] : [])];
-  $('moodBars').innerHTML = all.map(x => { const d = new Date(x.d + 'T12:00'), h = MOODS[x.v - 1].h, isT = x.d === dKey(today);
-    return `<div class="b"><i style="height:${x.v / 5 * 100}%;background:linear-gradient(to top, hsla(${h},80%,45%,.5), hsl(${h},90%,65%));${isT ? `box-shadow:0 0 14px hsl(${h},90%,60%)` : ''}"></i><small>${d.getDate()}</small></div>`; }).join('');
-  const last7 = all.slice(-7), prev7 = all.slice(-14, -7);
-  const avg = a => a.reduce((s, x) => s + x.v, 0) / a.length;
-  const dlt = avg(last7) - avg(prev7);
-  $('moodStat').innerHTML = `Среднее за неделю <b style="color:#fff">${avg(last7).toFixed(1)}</b> <span class="${dlt >= 0 ? 'up' : 'down'}">${dlt >= 0 ? '▲' : '▼'} ${Math.abs(dlt).toFixed(1)}</span>. Лучше всего тебе в дни, когда ты двигаешься и ложишься до полуночи.`;
-  $('homeMood').innerHTML = todayMood
-    ? `<div class="row" style="cursor:pointer" data-gomood="1"><div style="width:38px;height:38px;border-radius:50%;flex:none;background:${moodGrad(todayMood)};box-shadow:0 0 16px hsla(${MOODS[todayMood - 1].h},90%,60%,.6)"></div><div style="flex:1"><div class="label" style="margin:0 0 2px">Настрой сегодня</div><b>${MOODS[todayMood - 1].n}</b></div><span class="muted" style="font-size:13px">разбор ›</span></div>`
+  const days = lastDays(14), have = days.filter(k => S.moods[k]);
+  $('moodBars').innerHTML = days.map(k => { const m = S.moods[k], d = new Date(k + 'T12:00');
+    if (!m) return `<div class="b"><i style="height:4%;background:rgba(255,255,255,.08)"></i><small>${d.getDate()}</small></div>`;
+    const h = MOODS[m.v - 1].h; return `<div class="b"><i style="height:${m.v / 5 * 100}%;background:linear-gradient(to top, hsla(${h},80%,45%,.5), hsl(${h},90%,65%));${k === TODAY ? `box-shadow:0 0 14px hsl(${h},90%,60%)` : ''}"></i><small>${d.getDate()}</small></div>`; }).join('');
+  if (have.length < 2) $('moodStat').textContent = 'Отмечай настроение каждый день — тут появится твоя динамика.';
+  else {
+    const vals = have.slice(-7).map(k => S.moods[k].v), avg = vals.reduce((a, b) => a + b) / vals.length;
+    $('moodStat').innerHTML = `Среднее за последние ${vals.length} отметок: <b style="color:#fff">${avg.toFixed(1)}</b> из 5.`;
+  }
+  const tm = todayMood();
+  $('homeMood').innerHTML = tm
+    ? `<div class="row" style="cursor:pointer" data-gomood="1"><div style="width:38px;height:38px;border-radius:50%;flex:none;background:${moodGrad(tm)};box-shadow:0 0 16px hsla(${MOODS[tm - 1].h},90%,60%,.6)"></div><div style="flex:1"><div class="label" style="margin:0 0 2px">Настрой сегодня</div><b>${MOODS[tm - 1].n}</b></div><span class="muted" style="font-size:13px">разбор ›</span></div>`
     : `<div class="label">${ic('smile', 14)} Как ты сегодня?</div><div class="homemood">${MOODS.map((m, i) => `<button data-hm="${i + 1}" title="${m.n}"><div class="dot" style="background:${moodGrad(i + 1)}"></div></button>`).join('')}</div>`;
 }
 $('homeMood').onclick = e => {
@@ -722,23 +741,23 @@ $('moodPick').onclick = e => { const b = e.target.closest('button'); if (b) { mo
 $('tags').onclick = e => { const b = e.target.closest('button'); if (!b) return; const t = b.dataset.t; moodTags.has(t) ? moodTags.delete(t) : moodTags.add(t); renderMoodPicker(); };
 $('moodSave').onclick = () => saveMood(true);
 async function saveMood(scroll) {
-  todayMood = moodVal; renderMoodPicker(); renderMoodHist(); burst = 1;
+  const note = $('moodNote').value.trim();
+  S.moods[TODAY] = { v: moodVal, tags: [...moodTags], note, t: Date.now() }; save();
+  renderMoodPicker(); renderMoodHist(); burst = 1;
   const head = src => `<div class="label">${ic('spark', 14)} Разбор от пилота <span class="badge">${src}</span></div>`;
-  $('aiBox').innerHTML = `<div class="glass ai">${head(aiOn() ? 'ИИ' : 'ДЕМО')}
-    <div class="thinking"><i></i><i></i><i></i> Смотрю на сон, траты, задачи и твою неделю…</div></div>`;
+  $('aiBox').innerHTML = `<div class="glass ai">${head(aiOn() ? 'ИИ' : 'БЕЗ ИИ')}<div class="thinking"><i></i><i></i><i></i> Смотрю на твой день, деньги и неделю…</div></div>`;
   if (scroll) setTimeout(() => $('mood').scrollTo({ top: $('aiBox').offsetTop - 60, behavior: 'smooth' }), 50);
-  const t0 = Date.now(), note = $('moodNote').value.trim();
-  let r = null, err = null;
+  const t0 = Date.now(); let r = null, err = null;
   if (aiOn()) { try { r = await analyzeAI(moodVal, moodTags, note); } catch (e) { err = e.message; } }
-  if (!r) { await new Promise(res => setTimeout(res, Math.max(0, 1300 - (Date.now() - t0)))); r = analyze(moodVal, moodTags); }
-  $('aiBox').innerHTML = `<div class="glass ai">${head(r.ai ? esc(AI.model) : 'ДЕМО')}
-    ${err ? `<div class="a" style="color:#ff9fb8;margin:0 0 8px">Нейросеть не ответила (${esc(err)}). Показываю демо-разбор.</div>` : ''}
+  if (!r) { await new Promise(res => setTimeout(res, Math.max(0, 900 - (Date.now() - t0)))); r = analyze(moodVal, moodTags); }
+  $('aiBox').innerHTML = `<div class="glass ai">${head(r.ai ? esc(AI.model) : 'БЕЗ ИИ')}
+    ${err ? `<div class="a" style="color:#ff9fb8;margin:0 0 8px">Нейросеть не ответила (${esc(err)}). Показываю простой разбор.</div>` : ''}
     <h4 style="margin-top:4px">Что я вижу</h4><div class="see">${esc(r.see)}</div>
     <h4>Поднять дух прямо сейчас</h4>${r.now.map(([i, t, m]) => `<div class="step">${tile(i)}<span>${esc(t)}</span><span class="m">${m} мин</span></div>`).join('')}
     <h4>План на завтра</h4>${r.tmr.map(([i, t], k) => `<div class="step">${tile(i)}<span>${esc(t)}</span><button class="addone" data-k="${k}">${ic('plus', 16, 'iw', 2)}</button></div>`).join('')}
     <button class="cta sm" id="addAllTmr">${ic('calendar', 16, 'iw', 2)} Добавить всё в завтра</button></div>`;
   $('addAllTmr').querySelectorAll('svg').forEach(s => s.setAttribute('stroke', '#07070f'));
-  const addT = k => { const [i, t] = r.tmr[k]; if (!tomorrow.some(x => x.t === t)) tomorrow.push({ ic: i, t }); const b = $('aiBox').querySelector(`[data-k="${k}"]`); b.classList.add('ok'); b.innerHTML = ic('check', 16, 'ig', 2.2); renderPlan(); };
+  const addT = k => { const [i, t] = r.tmr[k]; addTask(TOMORROW, t, { ic: P[i] ? i : 'spark', why: 'Пилот предложил вчера' }); save(); const b = $('aiBox').querySelector(`[data-k="${k}"]`); b.classList.add('ok'); b.innerHTML = ic('check', 16, 'ig', 2.2); renderPlan(); };
   $('aiBox').querySelectorAll('.addone').forEach(b => b.onclick = () => { addT(+b.dataset.k); toast('Добавлено на завтра'); });
   $('addAllTmr').onclick = () => { r.tmr.forEach((_, k) => addT(k)); toast(`${r.tmr.length} дела на завтра`); };
 }
@@ -749,7 +768,7 @@ let orbTarget = 0, orbVal = 0, burst = 0;
 function drawOrb(t) {
   orbVal += (orbTarget - orbVal) * 0.04; burst *= 0.94;
   const W = 460, c = W / 2; cx.clearRect(0, 0, W, W);
-  const p = orbVal, e = goodSleep ? 1 : 0.55;
+  const p = orbVal, e = todayMood() ? .35 + todayMood() * .13 : .7;
   const R = 70 + p * 45 + burst * 30 + Math.sin(t / 900) * 4;
   const g = cx.createRadialGradient(c, c, R * .3, c, c, R * 2.2);
   g.addColorStop(0, `hsla(${165 - p * 40},90%,60%,${.25 + p * .35 + burst * .3})`); g.addColorStop(1, 'hsla(250,90%,50%,0)');
@@ -782,33 +801,37 @@ cv.onclick = () => { burst = 1; toast(['Я живу твоими делами', 
 
 // ====== ФОКУС ======
 let timer = null, left = 0, cur = null;
-const queue = () => plan.filter(p => !doneIds.has(p.id)).sort((a, b) => (skipped[a.id] || 0) - (skipped[b.id] || 0));
-const fmt = s => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+const queue = () => plan().filter(p => !p.done).sort((a, b) => (skipped[a.id] || 0) - (skipped[b.id] || 0));
+const fmt = s => `${pad(Math.floor(s / 60))}:${pad(s % 60)}`;
+function streak() {
+  let n = 0; for (let i = 0; i < 365; i++) { const d = new Date(today); d.setDate(d.getDate() - i); const l = S.tasks[dKey(d)]; if (l && l.length && l.every(t => t.done)) n++; else if (i) break; }
+  return n;
+}
 function renderDeck() {
-  const q = queue(); clearInterval(timer);
+  const q = queue(), p = plan(); clearInterval(timer);
   if (!q.length) {
     island(false);
-    $('deck').innerHTML = `<div class="finish">${tile('trophy', true)}<h2 style="font-size:26px;margin:22px 0 6px">День закрыт</h2><div style="color:#b4b6d8;line-height:1.5">Сфера светится на максимум.<br>Серия: 4 дня подряд</div></div>`;
+    const st = streak();
+    $('deck').innerHTML = `<div class="finish">${tile('trophy', true)}<h2 style="font-size:26px;margin:22px 0 6px">День закрыт</h2><div style="color:#b4b6d8;line-height:1.5">Сфера светится на максимум.${st > 1 ? `<br>Серия: ${st} дн. подряд` : ''}</div></div>`;
     $('actions').style.visibility = 'hidden'; $('counter').textContent = ''; burst = 1; return;
   }
   $('actions').style.visibility = 'visible';
   cur = q[0]; left = cur.min * 60;
-  $('counter').textContent = `ДЕЛО ${plan.length - q.length + 1} ИЗ ${plan.length}`;
+  $('counter').textContent = `ДЕЛО ${p.length - q.length + 1} ИЗ ${p.length}`;
   const C = 2 * Math.PI * 62;
-  const card = (p, back) => `<div class="card ${back ? 'back' : ''}" ${back ? '' : 'id="top"'}>
+  const card = (t, back) => `<div class="card ${back ? 'back' : ''}" ${back ? '' : 'id="top"'}>
       <div class="stamp ok">ГОТОВО</div><div class="stamp no">ПОЗЖЕ</div>
-      ${tile(p.ic, true)}<h2>${esc(p.t)}</h2><div class="why">${esc(p.why)}</div>
-      ${p.earn ? `<div class="earn">${ic('wallet', 14)} ≈ ${rub(1900 * p.min / 60)} при твоей ставке</div>` : ''}
+      ${tile(t.ic, true)}<h2>${esc(t.t)}</h2><div class="why">${esc(t.why || '')}</div>
       <div class="ring"><svg width="140" height="140"><circle cx="70" cy="70" r="62" stroke="rgba(255,255,255,.08)" stroke-width="7" fill="none"/>
         <circle ${back ? '' : 'id="arc"'} cx="70" cy="70" r="62" stroke="url(#gr)" stroke-width="7" fill="none" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="0"/></svg>
-        <div class="t" ${back ? '' : 'id="tleft"'}>${fmt(p.min * 60)}</div></div></div>`;
+        <div class="t" ${back ? '' : 'id="tleft"'}>${fmt(t.min * 60)}</div></div></div>`;
   $('deck').innerHTML = (q[1] ? card(q[1], true) : '') + card(cur, false);
   island(true);
   timer = setInterval(() => {
-    left = Math.max(0, left - 20);
+    left = Math.max(0, left - 1);
     $('tleft').textContent = fmt(left); $('ilTime').textContent = fmt(left);
     $('arc').setAttribute('stroke-dashoffset', C * (1 - left / (cur.min * 60)));
-    if (!left) clearInterval(timer);
+    if (!left) { clearInterval(timer); navigator.vibrate?.(200); toast('Время вышло'); }
   }, 1000);
   bindSwipe($('top'));
 }
@@ -820,7 +843,7 @@ function finish(dir) {
   const el = $('top'); if (!el) return;
   el.style.transition = 'transform .4s ease-in, opacity .4s';
   el.style.transform = `translateX(${dir * 420}px) rotate(${dir * 25}deg)`; el.style.opacity = 0;
-  if (dir > 0) { doneIds.add(cur.id); burst = 1; toast(['Красава', 'Есть. Сфера растёт', 'Минус одно дело'][Math.floor(Math.random() * 3)]); }
+  if (dir > 0) { cur.done = true; save(); burst = 1; toast(['Красава', 'Есть. Сфера растёт', 'Минус одно дело'][Math.floor(Math.random() * 3)]); }
   else { skipped[cur.id] = (skipped[cur.id] || 0) + 1; toast('Ок, вернёмся к этому позже'); }
   renderPlan(); setTimeout(renderDeck, 380);
 }
@@ -843,14 +866,12 @@ $('yes').innerHTML = ic('check', 26, 'ig', 2.2); $('no').innerHTML = ic('refresh
 $('yes').onclick = () => finish(1); $('no').onclick = () => finish(-1);
 
 // ====== НЕЙРОСЕТЬ (OpenAI) ======
-// Ключ хранится только на этом устройстве (localStorage) и отправляется только в api.openai.com.
-// Для публичного релиза запросы пойдут через свой сервер, чтобы ключ не жил в приложении.
+// Ключ хранится только на этом устройстве и отправляется только в api.openai.com.
 const AI = { key: '', model: 'gpt-5-mini', stt: 'whisper-1' };
 try { Object.assign(AI, JSON.parse(localStorage.getItem('pilot-ai') || '{}')); } catch {}
 const aiOn = () => !!AI.key;
 function storeAI() { try { localStorage.setItem('pilot-ai', JSON.stringify(AI)); } catch {} renderAIChip(); }
 async function errText(r) { try { const j = await r.json(); return j.error?.message || `HTTP ${r.status}`; } catch { return `HTTP ${r.status}`; } }
-
 async function askAI(system, user, name, schema) {
   const r = await fetch('https://api.openai.com/v1/chat/completions', {
     method: 'POST',
@@ -875,64 +896,98 @@ async function transcribe(blob) {
   if (!r.ok) throw new Error(await errText(r));
   return (await r.json()).text || '';
 }
-
-const obj = (props) => ({ type: 'object', additionalProperties: false, required: Object.keys(props), properties: props });
-const ICONS = Object.keys(P);
+const obj = props => ({ type: 'object', additionalProperties: false, required: Object.keys(props), properties: props });
+const ICONS = Object.keys(P).filter(k => k !== 'x');
 const VOICE_SCHEMA = obj({
-  tasks: { type: 'array', items: obj({ title: { type: 'string' }, icon: { type: 'string', enum: ICONS }, minutes: { type: 'integer' }, why: { type: 'string' } }) },
+  tasks: { type: 'array', items: obj({ title: { type: 'string' }, icon: { type: 'string', enum: ICONS }, minutes: { type: 'integer' }, why: { type: 'string' }, for_tomorrow: { type: 'boolean' } }) },
+  done_tasks: { type: 'array', items: { type: 'string' } },
   expenses: { type: 'array', items: obj({ amount: { type: 'number' }, category: { type: 'string', enum: Object.keys(EXP) }, note: { type: 'string' } }) },
   incomes: { type: 'array', items: obj({ amount: { type: 'number' }, source: { type: 'string', enum: Object.keys(INC) }, note: { type: 'string' } }) },
   mood: obj({ level: { type: 'integer', enum: [0, 1, 2, 3, 4, 5] }, tags: { type: 'array', items: { type: 'string', enum: TAGS.map(t => t[0]) } } }),
+  woke_up: { type: 'boolean' },
   tired: { type: 'boolean' },
   reply: { type: 'string' },
 });
 const VOICE_SYS = `Ты — «Пилот», ИИ-помощник в приложении для планирования жизни. Пользователь надиктовал голосовую заметку (это распознанная речь, возможны ошибки распознавания — додумывай по смыслу). Разбери её:
-- tasks: дела на сегодня, которые ещё надо сделать. Не включай сюда траты, доходы и уже сделанное. title — коротко, с заглавной буквы. icon — самая подходящая иконка из списка (work — рабочие задачи, users — встречи, cart — покупки, phone — звонки, dumbbell/walk — спорт, washer — уборка/стирка, spark — прочее). minutes — реалистичная оценка. why — одна короткая фраза на «ты»: зачем или как лучше сделать.
-- expenses: каждая трата отдельно. amount — сумма в рублях числом («3к» = 3000, «полторашка» = 1500). category: car — всё про машину (бензин, мойка, ремонт, парковка, штрафы, страховка); food — продукты и магазины; cafe — кафе, кофе, рестораны, готовая еда; home — аренда, коммуналка, связь; fun — развлечения и подписки; other — всё остальное. note — 1–3 слова, что купил.
+- tasks: дела, которые ещё надо сделать. for_tomorrow=true, если речь про завтра, иначе false. Не включай сюда траты, доходы и уже сделанное. title — коротко, с заглавной буквы. icon — самая подходящая иконка из списка (work — работа, users — встречи, cart — покупки, phone — звонки, dumbbell/walk — спорт и прогулки, washer — посудомойка и уборка, plates — посуда, shirt — стирка, car — машина, spark — прочее). minutes — реалистичная оценка. why — одна короткая фраза на «ты»: как лучше сделать (можно пустую строку).
+- done_tasks: точные названия дел из текущего плана, которые пользователь уже сделал (если говорит «помыл посуду», «сделал отчёт»).
+- expenses: каждая трата отдельно. amount — сумма в рублях числом («3к» = 3000, «полторашка» = 1500, «трёшка» = 3000). category: car — всё про машину (бензин, мойка, ремонт, парковка, штрафы, страховка); food — продукты и магазины; cafe — кафе, кофе, рестораны, фастфуд, готовая еда; home — аренда, коммуналка, связь; fun — развлечения и подписки; other — всё остальное. note — 1–3 слова, что купил.
 - incomes: каждый доход. source: salary — зарплата/аванс, freelance — фриланс и проекты, side — подработка и продажи вещей, other — остальное. note — 1–3 слова.
 - mood: level 1–5, если человек говорит о настроении или состоянии (1 разбит, 2 так себе, 3 нормально, 4 хорошо, 5 огонь), иначе 0. tags — причины из списка (sleep сон, work работа, money деньги, people люди, alone одиночество, health здоровье, move мало движения, weather погода).
+- woke_up: true, если говорит, что только что проснулся/встал.
 - tired: true, если жалуется на усталость или недосып.
 - reply: 1–2 коротких предложения от пилота: что понял и что сделаешь. По-дружески, на «ты», без эмодзи.`;
-
 const MOOD_SCHEMA = obj({
   see: { type: 'string' },
   now: { type: 'array', items: obj({ icon: { type: 'string', enum: ICONS }, text: { type: 'string' }, minutes: { type: 'integer' } }) },
   tomorrow: { type: 'array', items: obj({ icon: { type: 'string', enum: ICONS }, text: { type: 'string' } }) },
 });
-const MOOD_SYS = `Ты — «Пилот», тёплый и практичный ИИ-коуч в приложении для планирования жизни. Пользователь только что отметил своё настроение. По его данным (сон, деньги, дела, история настроения, заметка) сделай короткий разбор:
-- see: 2–4 предложения — что ты видишь и что, скорее всего, влияет. Опирайся на конкретные цифры из данных. Без морализаторства и банальностей.
+const MOOD_SYS = `Ты — «Пилот», тёплый и практичный ИИ-коуч в приложении для планирования жизни. Пользователь только что отметил своё настроение. По его реальным данным (подъём, дела, деньги, история настроения, заметка) сделай короткий разбор:
+- see: 2–4 предложения — что ты видишь и что, скорее всего, влияет. Опирайся только на то, что есть в данных; если данных мало, честно скажи и опирайся на заметку и причины. Без морализаторства и банальностей.
 - now: ровно 2 простых действия, чтобы поднять дух прямо сейчас (от 2 до 30 минут), с подходящими иконками.
 - tomorrow: ровно 3 конкретных действия на завтра, которые реально улучшат день, с подходящими иконками.
 Пиши по-русски, на «ты», просто и по-человечески, без эмодзи и без медицинских диагнозов. Если в заметке есть признаки кризиса или мыслей о том, чтобы навредить себе, — мягко скажи об этом в see и предложи прямо сейчас поговорить с близким человеком или позвонить на телефон доверия.`;
+const INS_SCHEMA = obj({ insights: { type: 'array', items: obj({ icon: { type: 'string', enum: ICONS }, title: { type: 'string' }, text: { type: 'string' }, action: { type: 'string' } }) } });
+const INS_SYS = `Ты — «Пилот», ИИ-аналитик личной жизни. Тебе дан дневник пользователя по дням: время подъёма, настроение и его причины, сделанные дела, траты и доходы по категориям. Найди 3–5 самых полезных закономерностей и связей (например: подъём ↔ настроение, настроение ↔ траты, дела ↔ настроение, на что уходят деньги). Опирайся только на данные, называй конкретные цифры. Если данных мало для вывода — так и скажи в одном из пунктов и подскажи, что записывать.
+title — сам вывод одной фразой. text — 1–2 предложения с цифрами. action — одно конкретное действие (коротко, до 6 слов). Пиши по-русски, на «ты», без эмодзи.`;
 
-function usualToDate(c) {
-  let avg = 0;
-  for (let sh = 1; sh <= 3; sh++) { const [x, , xs] = range('month', sh); const y = new Date(xs); y.setDate(Math.min(today.getDate(), new Date(xs.getFullYear(), xs.getMonth() + 1, 0).getDate())); avg += sumIn(x, dKey(y), expenses, c) / 3; }
-  return Math.round(avg);
+function dayRow(k) {
+  const t = S.tasks[k] || [], m = S.moods[k];
+  const sp = expenses.filter(x => x.d === k), inc = income.filter(x => x.d === k);
+  return {
+    date: k, weekday: new Date(k + 'T12:00').toLocaleDateString('ru-RU', { weekday: 'short' }),
+    woke_up: S.wake[k] ? hhmm(S.wake[k]) : null, tired: !!S.tired[k],
+    mood: m ? m.v : null, mood_reasons: m ? m.tags.map(x => TAGS.find(y => y[0] === x)?.[1]) : [], mood_note: m?.note || null,
+    tasks_done: t.filter(x => x.done).map(x => x.t), tasks_not_done: t.filter(x => !x.done).map(x => x.t),
+    spent: sp.reduce((s, x) => s + x.a, 0), spent_by_category: Object.fromEntries(Object.keys(EXP).map(c => [EXP[c].n, sp.filter(x => x.s === c).reduce((s, x) => s + x.a, 0)]).filter(([, v]) => v)),
+    earned: inc.reduce((s, x) => s + x.a, 0),
+  };
 }
+const dayHasData = k => !!(S.wake[k] || S.moods[k] || (S.tasks[k] || []).length || expenses.some(x => x.d === k) || income.some(x => x.d === k));
 async function analyzeAI(v, tags, note) {
   const [ma, mb] = range('month');
   const ctx = {
-    date: today.toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' }),
-    mood_today: `${v} из 5 (${MOODS[v - 1].n})`,
-    what_affects: [...tags].map(t => TAGS.find(x => x[0] === t)[1]),
-    note: note || null,
-    sleep_last_night: goodSleep ? { hours: 7.9, resting_hr: 58, hrv_ms: 92 } : { hours: 5.2, resting_hr: 67, hrv_ms: 41 },
-    plan_today: { done: plan.filter(p => doneIds.has(p.id)).map(p => p.t), left: plan.filter(p => !doneIds.has(p.id)).map(p => p.t) },
-    money_this_month_rub: {
-      income: sumIn(ma, mb, income), spent: sumIn(ma, mb, expenses), budget: BUDGET,
-      by_category: Object.fromEntries(Object.keys(EXP).map(c => [EXP[c].n, { now: sumIn(ma, mb, expenses, c), usual_by_this_date: usualToDate(c) }])),
-    },
-    mood_last_14_days: moodHist.map(x => x.v),
+    today: dayRow(TODAY), mood_today: `${v} из 5 (${MOODS[v - 1].n})`, what_affects: [...tags].map(t => TAGS.find(x => x[0] === t)[1]), note: note || null,
+    money_this_month: { income: sumIn(ma, mb, income), spent: sumIn(ma, mb, expenses), budget: S.budget || null,
+      by_category: Object.fromEntries(Object.keys(EXP).map(c => [EXP[c].n, sumIn(ma, mb, expenses, c)]).filter(([, x]) => x)) },
+    last_14_days: lastDays(14).filter(k => k !== TODAY && dayHasData(k)).map(dayRow),
   };
   const r = await askAI(MOOD_SYS, JSON.stringify(ctx, null, 1), 'mood_review', MOOD_SCHEMA);
   return { ai: true, see: r.see, now: r.now.slice(0, 3).map(x => [x.icon, x.text, x.minutes]), tmr: r.tomorrow.slice(0, 4).map(x => [x.icon, x.text]) };
 }
 
-// Плашка статуса и настройки
+// ====== ИНСАЙТЫ ======
+function renderInsights() {
+  const days = lastDays(30).filter(dayHasData);
+  const w7 = lastDays(7).filter(k => S.wake[k]).map(k => { const d = new Date(S.wake[k]); return d.getHours() * 60 + d.getMinutes(); });
+  const m7 = lastDays(7).filter(k => S.moods[k]).map(k => S.moods[k].v);
+  const avgW = w7.length ? Math.round(w7.reduce((a, b) => a + b) / w7.length) : null;
+  $('insStats').innerHTML = `<div class="metric"><b>${days.length}</b><span>дней с записями</span></div>
+    <div class="metric"><b>${avgW != null ? pad(Math.floor(avgW / 60)) + ':' + pad(avgW % 60) : '—'}</b><span>подъём, 7 дн.</span></div>
+    <div class="metric"><b>${m7.length ? (m7.reduce((a, b) => a + b) / m7.length).toFixed(1) : '—'}</b><span>настрой, 7 дн.</span></div>`;
+  $('insBtn').innerHTML = `${ic('spark', 18, 'iw', 2)} Найти закономерности`;
+  $('insBtn').querySelectorAll('svg').forEach(s => s.setAttribute('stroke', '#07070f'));
+  $('insHint').textContent = days.length < 3 ? `Нужно хотя бы 3 дня записей, сейчас ${days.length}. Отмечай подъём, настроение, дела и траты — и пилот найдёт, что на тебя влияет.` : !aiOn() ? 'Для поиска закономерностей подключи ИИ (плашка вверху на главной).' : '';
+  $('insBtn').disabled = days.length < 3 || !aiOn();
+  const ins = S.insights;
+  $('insBox').innerHTML = ins ? `<div class="a" style="margin-top:14px">Последний разбор: ${new Date(ins.t).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })}</div>` + ins.items.map(x => `<div class="glass">
+      <div class="label">${ic(x.icon, 14)} Пилот заметил</div><div class="q">${esc(x.title)}</div><div class="a">${esc(x.text)}</div>${x.action ? `<span class="act">${esc(x.action)}</span>` : ''}</div>`).join('') : '';
+}
+$('insBtn').onclick = async () => {
+  $('insBtn').disabled = true;
+  $('insBox').innerHTML = `<div class="glass ai"><div class="thinking"><i></i><i></i><i></i> Ищу закономерности в твоих днях…</div></div>`;
+  try {
+    const rows = lastDays(30).filter(dayHasData).map(dayRow);
+    const r = await askAI(INS_SYS, JSON.stringify(rows, null, 1), 'insights', INS_SCHEMA);
+    S.insights = { t: Date.now(), items: r.insights.slice(0, 6) }; save();
+  } catch (e) { toast('Не вышло: ' + e.message.slice(0, 40)); }
+  renderInsights();
+};
+
+// ====== НАСТРОЙКИ ======
 function renderAIChip() {
   $('aiChip').classList.toggle('on', aiOn());
-  $('aiChip').innerHTML = `<i></i>${aiOn() ? 'ИИ: ' + esc(AI.model) : 'ИИ: демо'}`;
+  $('aiChip').innerHTML = `<i></i>${aiOn() ? 'ИИ: ' + esc(AI.model) : 'ИИ выкл'}`;
 }
 $('aiChip').onclick = () => {
   $('aiKey').value = AI.key; $('aiModel').value = AI.model; $('aiStt').value = AI.stt; $('aiStatus').textContent = '';
@@ -949,20 +1004,24 @@ $('aiSave').onclick = async () => {
     setTimeout(() => $('aiBg').classList.add('hidden'), 1200);
   } catch (e) { $('aiStatus').innerHTML = `<span class="down">Не вышло: ${esc(e.message)}</span>`; }
 };
-$('aiOff').onclick = () => { AI.key = ''; storeAI(); $('aiBg').classList.add('hidden'); toast('ИИ отключён, работает демо'); };
+$('aiOff').onclick = () => { AI.key = ''; storeAI(); $('aiBg').classList.add('hidden'); toast('ИИ отключён'); };
+$('wipe').onclick = () => {
+  if (!confirm('Стереть все дела, деньги, настроение и подъёмы? Ключ ИИ останется.')) return;
+  try { localStorage.removeItem(STORE); } catch {} location.reload();
+};
 
 // ====== ГОЛОС ======
 $('wave').innerHTML = Array.from({ length: 22 }, (_, i) => `<i style="animation-delay:${(i * 0.07) % 1}s;animation-duration:${.6 + (i % 5) * .15}s"></i>`).join('');
 const PHRASES = {
-  day: 'Сегодня надо доделать отчёт, в 7 встреча с Сашей, ещё купить продукты и позвонить маме. И я как-то вообще устал',
-  spend: 'Заправился на 3200, мойка 800, кофе 350 и на Озоне всякой фигни на 2400',
-  money: 'Получил 25 тысяч за лендинг',
-  mood: 'Настроение так себе, плохо спал и денег мало',
+  day: 'Сегодня надо доделать отчёт, вечером позвонить маме и помыть посуду',
+  spend: 'Заправился на 3000 и кофе 350',
+  money: 'Получил 20 тысяч за проект',
+  mood: 'Настроение так себе, плохо спал',
 };
 let typing, rec = null, recChunks = [];
 function typeIn(text) {
-  let i = 0; clearInterval(typing); $('vtext').value = ''; $('vhint').innerHTML = 'Слушаю…';
-  typing = setInterval(() => { $('vtext').value = text.slice(0, ++i); if (i >= text.length) { clearInterval(typing); $('vhint').innerHTML = 'Можешь поправить текст и нажать «Готово»'; } }, 32);
+  let i = 0; clearInterval(typing); $('vtext').value = '';
+  typing = setInterval(() => { $('vtext').value = text.slice(0, ++i); if (i >= text.length) { clearInterval(typing); $('vhint').textContent = 'Поправь под себя и нажми «Готово»'; } }, 25);
 }
 async function startRec() {
   try {
@@ -984,10 +1043,10 @@ function closeVoice() { clearInterval(typing); $('voice').classList.add('hidden'
 $('mic').innerHTML = ic('mic', 26, 'iw', 1.9);
 $('mic').onclick = async () => {
   $('voice').classList.remove('hidden'); $('vtext').value = '';
-  if (!aiOn()) { typeIn(PHRASES.day); return; }
+  if (!aiOn()) { $('vhint').textContent = 'Без ИИ — напиши текстом. Подключи ИИ, чтобы говорить голосом'; setTimeout(() => $('vtext').focus(), 300); return; }
   $('vhint').textContent = 'Включаю микрофон…';
   if (await startRec()) $('vhint').textContent = 'Слушаю. Говори, потом нажми «Готово»';
-  else { $('vhint').textContent = 'Микрофон в этом окне недоступен — напиши текстом или выбери пример'; $('vtext').focus(); }
+  else { $('vhint').textContent = 'Микрофон недоступен — напиши текстом'; $('vtext').focus(); }
 };
 $('vchips').onclick = async e => { const b = e.target.closest('button'); if (!b) return; await stopRec(); typeIn(PHRASES[b.dataset.say]); };
 $('vcancel').onclick = async () => { await stopRec(); closeVoice(); };
@@ -1003,15 +1062,13 @@ $('vdone').onclick = async () => {
   handleVoice(text);
 };
 
-// Без ключа — простые правила (демо). С ключом — нейросеть, правила остаются запасным вариантом.
+// Разбор без ключа — по простым правилам
 const AMT = /(\d+(?:[\s ]\d{3})*)\s*(к(?![а-яё])|тыс[а-яё]*|т\.\s?р\.?)?\s*(руб[а-яё]*|р(?![а-яё])|₽)?/iu;
 const INCOME_V = /получил|заработал|пришл[оа]|закинули|скинули|зарплат|аванс|оплатили мне/iu;
 const SPEND_V = /потратил|заплатил|отдал|купил|заправ|ушло|спустил|оплатил|стоил|обошл|на\s+\d|\d\s*(руб|р(?![а-яё])|₽|к(?![а-яё])|тыс)/iu;
 const TIRED = /устал|не выспал|плохо спал|разбит|нет сил/iu;
-const TASK_KW = [[/отч[её]т|работ|проект|задач/iu, 'work', 50], [/встреч|созвон/iu, 'users', 60], [/куп|магаз|продукт/iu, 'cart', 30], [/позвон|мам|пап|друг/iu, 'phone', 15],
-  [/спорт|зал|бег|трен/iu, 'dumbbell', 40], [/убор|посуд|стир/iu, 'washer', 15]];
 function ruleParse(text) {
-  const out = { tasks: [], expenses: [], incomes: [], mood: { level: 0, tags: [] }, tired: false, reply: '' };
+  const out = { tasks: [], done_tasks: [], expenses: [], incomes: [], mood: { level: 0, tags: [] }, woke_up: /проснул|встал/iu.test(text), tired: false, reply: '' };
   const mm = text.match(/настроени[а-яё]*\s+([а-яё\s]+?)(?:[,.]|$)/iu);
   if (mm) { const w = mm[1]; out.mood.level = /отлично|огонь|кайф|супер/iu.test(w) ? 5 : /хорош/iu.test(w) ? 4 : /норм/iu.test(w) ? 3 : /так себе|не очень|средне/iu.test(w) ? 2 : /плох|ужас|хренов|говн/iu.test(w) ? 1 : 0; }
   if (out.mood.level) {
@@ -1022,56 +1079,53 @@ function ruleParse(text) {
   }
   const frags = text.split(/[,.;!?]|\s+и\s+|\s+а ещё\s+|\s+ещё\s+|\s+потом\s+/iu).map(s => s.trim()).filter(Boolean);
   for (const f of frags) {
-    if (/настроени/iu.test(f)) continue;
+    if (/настроени|проснул|встал/iu.test(f)) continue;
     if (TIRED.test(f)) { out.tired = true; continue; }
-    const am = f.match(AMT);
-    const catHit = Object.entries(EXP).find(([, c]) => c.re.test(f));
+    const am = f.match(AMT), catHit = Object.entries(EXP).find(([, c]) => c.re.test(f));
     if (am && INCOME_V.test(f)) {
-      const za = f.match(/за\s+(.+)/iu);
-      const s = /зарплат|аванс/iu.test(f) ? 'salary' : /авито|продал|подработ/iu.test(f) ? 'side' : 'freelance';
-      out.incomes.push({ amount: +am[1].replace(/\s/g, '') * (am[2] ? 1000 : 1), source: s, note: za ? za[1].trim() : INC[s].n });
-      continue;
+      const za = f.match(/за\s+(.+)/iu), s = /зарплат|аванс/iu.test(f) ? 'salary' : /авито|продал|подработ/iu.test(f) ? 'side' : 'freelance';
+      out.incomes.push({ amount: +am[1].replace(/\s/g, '') * (am[2] ? 1000 : 1), source: s, note: za ? za[1].trim() : INC[s].n }); continue;
     }
     if (am && (SPEND_V.test(f) || catHit)) {
       const c = catHit ? catHit[0] : 'other';
-      const note = /заправ|бенз/iu.test(f) ? 'Бензин' : /озон|ozon/iu.test(f) ? 'Озон' : /вайлдб|wb/iu.test(f) ? 'Wildberries' : f.replace(am[0], ' ').replace(/(потратил|заплатил|отдал|купил|спустил|оплатил|ушло)[а-яё]*/giu, ' ')
-        .replace(/(^|\s)(на|за|в)(?=\s|$)/giu, ' ').replace(/\s+/g, ' ').trim();
-      out.expenses.push({ amount: +am[1].replace(/\s/g, '') * (am[2] ? 1000 : 1), category: c, note });
-      continue;
+      const note = /заправ|бенз/iu.test(f) ? 'Бензин' : /озон|ozon/iu.test(f) ? 'Озон' : /вайлдб|wb/iu.test(f) ? 'Wildberries' : f.replace(am[0], ' ').replace(/(потратил|заплатил|отдал|купил|спустил|оплатил|ушло)[а-яё]*/giu, ' ').replace(/(^|\s)(на|за|в)(?=\s|$)/giu, ' ').replace(/\s+/g, ' ').trim();
+      out.expenses.push({ amount: +am[1].replace(/\s/g, '') * (am[2] ? 1000 : 1), category: c, note }); continue;
     }
     if (out.mood.level && /спал|денег|деньг|работ|один/iu.test(f)) continue;
+    const tmr = /завтра/iu.test(f);
     let clean = f, prev2;
-    do { prev2 = clean; clean = clean.replace(/^(сегодня|завтра|надо|нужно|мне|ещё|еще|и|а|в \d+)\s+/iu, '').trim(); } while (clean !== prev2);
-    if (clean.length > 4) {
-      const m = TASK_KW.find(([re]) => re.test(clean)) || [null, 'spark', 20];
-      out.tasks.push({ title: cap(clean), icon: m[1], minutes: m[2], why: 'Ты сам сказал утром. Пилот запомнил' });
-    }
+    do { prev2 = clean; clean = clean.replace(/^(сегодня|завтра|надо|нужно|мне|ещё|еще|и|а|вечером|утром|в \d+)\s+/iu, '').trim(); } while (clean !== prev2);
+    if (clean.length > 3) { const g = guessTask(clean); out.tasks.push({ title: cap(clean), icon: g.ic, minutes: g.min, why: '', for_tomorrow: tmr }); }
   }
   return out;
 }
 function applyParsed(p, note) {
   const said = [], added = [];
-  for (const x of p.incomes) income.push({ d: dKey(today), a: Math.round(x.amount), s: x.source, note: cap(x.note) || INC[x.source].n, t: Date.now() });
-  for (const x of p.expenses) expenses.push({ d: dKey(today), a: Math.round(x.amount), s: x.category, note: cap(x.note) || EXP[x.category].n, t: Date.now() });
+  for (const x of p.incomes) addMoney(true, x.amount, x.source, x.note);
+  for (const x of p.expenses) addMoney(false, x.amount, x.category, x.note);
   for (const x of p.tasks) {
-    if (x.icon === 'work' && !workTitle) workTitle = x.title;
-    else { const id = 'c' + Math.random().toString(36).slice(2, 7); plan.push({ id, ic: P[x.icon] ? x.icon : 'spark', t: x.title, min: x.minutes || 15, why: x.why, custom: true }); newIds.add(id); }
-    added.push(x.title.toLowerCase());
+    const t = addTask(x.for_tomorrow ? TOMORROW : TODAY, x.title, { ic: P[x.icon] ? x.icon : 'spark', min: x.minutes || 15, why: x.why || '' });
+    if (t) { newIds.add(t.id); added.push(x.title.toLowerCase() + (x.for_tomorrow ? ' (завтра)' : '')); }
   }
-  if (p.tired) goodSleep = false;
-  buildPlan(); renderHealth(); renderPlan(); renderMoney();
+  let doneN = 0;
+  for (const name of p.done_tasks || []) { const t = plan().find(x => !x.done && x.t.toLowerCase() === name.toLowerCase()); if (t) { t.done = true; doneN++; } }
+  if (p.woke_up && !S.wake[TODAY]) S.wake[TODAY] = Date.now();
+  if (p.tired) S.tired[TODAY] = true;
+  save(); renderPlan(); renderWake(); renderMoney();
   const inSum = p.incomes.reduce((s, x) => s + x.amount, 0), outSum = p.expenses.reduce((s, x) => s + x.amount, 0);
   if (inSum) said.push(`доход <b>+${rub(inSum)}</b>`);
   if (outSum) said.push(`траты: ${p.expenses.map(x => `${esc(EXP[x.category].n.toLowerCase())} <b>${rub(x.amount)}</b>`).join(', ')}`);
   if (added.length) said.push(`в план: ${esc(added.join(', '))}`);
-  if (p.tired) said.push('из-за усталости облегчил план');
+  if (doneN) said.push(`отметил сделанным: ${doneN}`);
+  if (p.woke_up) said.push('время подъёма');
+  if (p.tired) said.push('что ты устал');
   if (p.mood.level) said.push(`настроение «${MOODS[p.mood.level - 1].n.toLowerCase()}»`);
   $('reply').innerHTML = `<div class="reply">${tile('compass')}<div>${p.reply ? esc(p.reply) + '<br><span class="muted" style="font-size:13px">' : ''}Записал: ${said.join('; ') || 'ничего не разобрал, скажи ещё раз'}.${p.reply ? '</span>' : ''}${note ? `<br><span class="down" style="font-size:12px">${esc(note)}</span>` : ''}</div></div>`;
   burst = 1;
   if (p.mood.level) { moodVal = p.mood.level; moodTags = new Set(p.mood.tags); go('mood'); saveMood(true); }
   else if (outSum) toast(`−${rub(outSum)} записал`);
   else if (inSum) toast(`+${rub(inSum)} записал`);
-  else toast('План обновлён');
+  else toast('Записал');
 }
 async function handleVoice(text) {
   if (!text) return;
@@ -1079,7 +1133,7 @@ async function handleVoice(text) {
   $('reply').innerHTML = `<div class="reply">${tile('compass')}<div class="thinking" style="padding:0"><i></i><i></i><i></i> Пилот разбирает: «${esc(text.length > 60 ? text.slice(0, 60) + '…' : text)}»</div></div>`;
   toast('Пилот думает…');
   try {
-    const ctx = `Сегодня: ${today.toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' })}.\nТекущий план: ${plan.map(p => p.t).join('; ')}.\n\nЗаметка: «${text}»`;
+    const ctx = `Сейчас: ${new Date().toLocaleString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}.\nТекущий план на сегодня: ${plan().filter(t => !t.done).map(t => t.t).join('; ') || 'пусто'}.\n\nЗаметка: «${text}»`;
     applyParsed(await askAI(VOICE_SYS, ctx, 'voice_note', VOICE_SCHEMA));
   } catch (e) {
     applyParsed(ruleParse(text), `Нейросеть не ответила (${e.message}), разобрал по простым правилам.`);
@@ -1098,41 +1152,28 @@ function go(name) {
   $('mic').style.display = name === 'home' || name === 'money' ? '' : 'none';
   if (name !== 'focus') { clearInterval(timer); island(false); }
   if (name === 'money') { shownTotal = 0; renderMoney(); }
-  if (name === 'mood') { renderMoodPicker(); renderMoodHist(); }
+  if (name === 'mood') { $('moodNote').value = S.moods[TODAY]?.note || ''; renderMoodPicker(); renderMoodHist(); }
+  if (name === 'insights') renderInsights();
   $(name).scrollTop = 0;
 }
 document.querySelectorAll('.nav button').forEach(b => b.onclick = () => go(b.dataset.go));
-$('start').onclick = () => { go('focus'); renderDeck(); };
+$('start').onclick = () => { if (!plan().length) { $('addTaskInput').focus(); return; } go('focus'); renderDeck(); };
 $('back').onclick = () => go('home');
-
 function toast(msg) {
   phone.querySelectorAll('.toast').forEach(t => t.remove());
   const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; phone.appendChild(t);
   setTimeout(() => t.remove(), 1700);
 }
+// Наступил новый день, пока приложение было открыто — перезапускаемся
+document.addEventListener('visibilitychange', () => { if (!document.hidden && dKey(new Date()) !== TODAY) location.reload(); });
 
-$('lblHealth').innerHTML = `${ic('heart', 14)} Apple Health · ночь`;
-$('lblPlan').innerHTML = `${ic('compass', 14)} План пилота`;
+$('lblPlan').innerHTML = `${ic('compass', 14)} План на сегодня`;
 $('lblTags').innerHTML = `${ic('compass', 14)} Что влияет`;
 $('lblMoodHist').innerHTML = `${ic('trend', 14)} Настроение за 2 недели`;
-$('hook').innerHTML = `${tile('coffee')}<p><b>Утренняя миссия</b><br><span class="muted">Кофе на балконе, а потом 15 минут на свой проект. Ты вчера сам это загадал.</span></p>`;
-document.querySelectorAll('[data-ic]').forEach(l => l.innerHTML = ic(l.dataset.ic, 14) + l.innerHTML);
-const sleepDemo = [8.9, 9.1, 11.8, 8.7, 12.1, 9.0, 8.5, 11.5, 8.8, 9.2, 12.4, 8.6, 8.9, 11.9];
-$('m1').innerHTML = sleepDemo.map(v => `<i class="${v > 11 ? 'hl' : ''}" style="height:${(v - 7) / 6 * 100}%"></i>`).join('');
 const now = new Date();
-$('hello').textContent = `${now.toLocaleDateString('ru-RU', { weekday: 'long' })} · ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+$('hello').textContent = `${now.toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' })}`;
 
-buildPlan(); renderHealth(); renderPlan(); renderMoney(); renderMoodPicker(); renderMoodHist(); renderAIChip(); requestAnimationFrame(drawOrb);
-
-// для скриншотов
-const h = location.hash;
-if (h === '#focus') $('start').click();
-if (h.startsWith('#money')) { go('money'); if (h.includes('out')) setKind('out'); if (h.includes('month')) $('seg').children[1].click(); }
-if (h === '#insights') go('insights');
-if (h === '#v-spend') { handleVoice(PHRASES.spend); go('money'); setKind('out'); }
-if (h === '#v-day') handleVoice(PHRASES.day);
-if (h === '#v-mood') handleVoice(PHRASES.mood);
-if (h === '#mood') go('mood');
+renderWake(); renderPlan(); renderMoney(); renderMoodPicker(); renderMoodHist(); renderAIChip(); requestAnimationFrame(drawOrb);
 </script>
 </body>
 </html>
